@@ -352,7 +352,8 @@ public class ChatCoordinator : BackgroundService
             _adaptiveTelemetry.ForgetPending(connectionId);
             _scheduler.Remove(connectionId);
             try { state.TokenChannel.Writer.TryComplete(); } catch { }
-            try { state.Conversation?.Dispose(); } catch { }
+            TrySafelyDisposeConversation(state);
+
             _decoders.TryRemove(connectionId, out _);
         }
     }
@@ -971,21 +972,39 @@ public class ChatCoordinator : BackgroundService
         var snapshot = _conversations.Values.ToList();
         if (snapshot.Count == 0) return false;
 
-        var victim = _kvCachePolicy.SelectVictim(snapshot, excludeConnectionId: null);
+        // ⬅️ [FIX] اگر فقط یک مکالمه وجود دارد و آن مکالمه هنوز در حال درخواست است،
+        // آن را نکش! به جای آن، context آن را بازنشانی کن.
+        var activelyWaiting = snapshot.Where(c =>
+            !c.IsCompleted &&
+            (c.Conversation?.RequiresInference == true || c.IsWaitingForPrompt)
+        ).ToList();
 
+        if (snapshot.Count == 1 && activelyWaiting.Count == 1)
+        {
+            var state = activelyWaiting[0];
+            _logger.LogWarning(
+                "♻️ NoKvSlot با تنها یک مکالمه ({Id}) — بازنشانی context به جای حذف.",
+                state.ConnectionId);
+
+            return TryResetConversationContext(state);
+        }
+
+        var victim = _kvCachePolicy.SelectVictim(snapshot, excludeConnectionId: null);
         if (victim == null)
         {
-            _logger.LogWarning(
-                "⏳ NoKvSlot: هیچ قربانی مناسبی نبود. ۲۰۰ms صبر می‌کنیم.");
+            _logger.LogWarning("⏳ NoKvSlot: هیچ قربانی مناسبی نبود. ۲۰۰ms صبر می‌کنیم.");
             return false;
         }
 
         _adaptiveTelemetry.RecordFailure(victim.ConnectionId);
         victim.WasEvicted = true;
         victim.EvictionReason = "kv_cache_pressure";
-        victim.ErrorMessage = "پاسخ شما به دلیل فشار حافظه قطع شد.";
+        victim.ErrorMessage = "پاسخ شما به دلیل فشار حافظه قطع شد. لطفاً پیام جدیدی بفرستید.";
         victim.IsCompleted = true;
         victim.TokenChannel.Writer.TryComplete();
+
+        // ⬅️ [FIX] قبل از Dispose، ابتدا مکالمه را از حالت inference خارج کن
+        TrySafelyDisposeConversation(victim);
         RemoveConversation(victim.ConnectionId);
 
         _logger.LogWarning(
@@ -993,6 +1012,93 @@ public class ChatCoordinator : BackgroundService
             victim.ConnectionId, victim.Priority);
 
         return true;
+    }
+
+    /// <summary>
+    /// بازنشانی امن مکالمه با حفظ system prompt و آخرین پیام کاربر،
+    /// تا کاربر مجبور به شروع مکالمه از صفر نشود.
+    /// </summary>
+    private bool TryResetConversationContext(ConversationState state)
+    {
+        try
+        {
+            if (state.Conversation == null) return false;
+
+            // Dispose قبلی (اگر کار کند، بهترین حالت)
+            try { state.Conversation.Dispose(); } catch { }
+
+            // ساخت مکالمه‌ی تازه
+            var newConv = _executor.Create();
+
+            // بازسازی context از system prompt + آخرین پیام کاربر
+            var systemPrompt = state.SystemPrompt ?? DefaultSystemPrompt;
+            var lastMessage = state.RawUserMessage ?? "";
+
+            var formatted = GemmaPromptFormatter.FormatFirstTurn(lastMessage, systemPrompt);
+            newConv.Prompt(formatted);
+
+            // بازنشانی state
+            state.Conversation = newConv;
+            state.GeneratedTokens = 0;
+            state.OutputTokenCount = 0;
+            state.TurnCount = 1;
+            state.TotalGeneratedTokens = 0;
+            state.FirstTokenAt = null;
+            state.FirstTokenTimestamp = null;
+            state.LastTokenAt = null;
+            state.LastTokenTimestamp = null;
+            state.PromptSubmittedAt = DateTime.UtcNow;
+            state.PromptSubmittedTimestamp = Stopwatch.GetTimestamp();
+            state.IsCompleted = false;
+            state.IsAdmitted = true;
+            state.AdmittedAt = DateTimeOffset.UtcNow;
+            state.PendingPrompt = null;
+            state.ErrorMessage = null;
+
+            _decoders.TryRemove(state.ConnectionId, out _);
+
+            _logger.LogInformation(
+                "✅ Context مکالمه {Id} بازنشانی شد؛ ادامه با پیام اخیر.",
+                state.ConnectionId);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "خطا در بازنشانی مکالمه {Id}", state.ConnectionId);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Dispose ایمن برای مکالمه‌ای که در حالت RequiresInference است.
+    /// </summary>
+    private void TrySafelyDisposeConversation(ConversationState state)
+    {
+        if (state.Conversation == null) return;
+
+        try
+        {
+            // اگر مکالمه هنوز در حالت inference است، ابتدا یک Infer کوتاه
+            // با timeout کوتاه بزن تا executor در وضعیت پایدار قرار گیرد.
+            if (state.Conversation.RequiresInference)
+            {
+                try
+                {
+                    using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
+                    _ = _executor.Infer(cts.Token).GetAwaiter().GetResult();
+                }
+                catch { /* نادیده بگیر */ }
+            }
+
+            state.Conversation.Dispose();
+            _logger.LogDebug("مکالمه {Id} با موفقیت dispose شد.", state.ConnectionId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex,
+                "خطا در Dispose مکالمه {Id}؛ slot executor ممکن است آزاد نشود.",
+                state.ConnectionId);
+        }
     }
 
     /// <summary>Fallback زمانی که سیاست KV غیرفعال است.</summary>

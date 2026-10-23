@@ -8,66 +8,147 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>داشبورد پایش | سامانه هوش مصنوعی</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+    <!-- فونت و آیکون‌های محلی -->
+    <link href="~/fonts/fontiran.css" rel="stylesheet" />
+    <link href="~/lib/font-awesome/css/all.min.css" rel="stylesheet" />
+
+    <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
     <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #eef2f6 0%, #d4e4ed 100%);
+            --glass-bg: rgba(255, 255, 255, 0.65);
+            --glass-border: rgba(255, 255, 255, 0.9);
+            --glass-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.07);
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --accent: #0ea5e9;
+            --accent-hover: #0284c7;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --success: #10b981;
+            --radius-lg: 20px;
+            --radius-md: 12px;
+        }
+
         * {
             box-sizing: border-box;
         }
 
         body {
             margin: 0;
-            font-family: 'Vazirmatn', sans-serif;
-            background: #0B2B31;
-            color: #EAFBFF;
+            font-family: 'KalamehWeb', sans-serif;
+            background: var(--bg-gradient);
+            color: var(--text-main);
             min-height: 100vh;
+            /* جلوگیری از پرش صفحه در حین لود شدن چارت‌ها */
+            overflow-y: scroll;
         }
 
-        /* ---------- Topbar ---------- */
+        /* ============================================================
+                   Glassmorphism Utilities & Navigation
+                   ============================================================ */
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            box-shadow: var(--glass-shadow);
+            border-radius: var(--radius-lg);
+        }
+
+        .topbar-container {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            padding: 16px 24px;
+        }
+
         .topbar {
-            background: rgba(255,255,255,.04);
-            border-bottom: 1px solid rgba(255,255,255,.08);
-            padding: 14px 28px;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            backdrop-filter: blur(10px);
+            padding: 12px 24px;
+            border-radius: 100px; /* کاملا کپسولی */
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(16px);
+            border: 1px solid #fff;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.03);
+            max-width: 1600px;
+            margin: 0 auto;
         }
 
             .topbar h1 {
                 margin: 0;
-                font-size: 16px;
-                font-weight: 600;
-            }
-
-            .topbar .actions {
+                font-size: 18px;
+                font-weight: 700;
+                color: #0f172a;
                 display: flex;
-                gap: 12px;
                 align-items: center;
+                gap: 10px;
             }
 
-            .topbar a {
-                padding: 8px 16px;
-                border-radius: 10px;
-                background: rgba(0, 188, 212, .15);
-                border: 1px solid rgba(0, 188, 212, .3);
-                color: #9BE7F0;
-                text-decoration: none;
-                font-size: 13px;
-                transition: .2s;
-                display: inline-flex;
-                align-items: center;
-                gap: 6px;
+        .nav-menu {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .nav-link {
+            padding: 8px 16px;
+            border-radius: 50px;
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s ease;
+        }
+
+            .nav-link:hover, .nav-link.active {
+                background: #fff;
+                color: var(--accent);
+                box-shadow: 0 2px 10px rgba(14, 165, 233, 0.1);
             }
 
-                .topbar a:hover {
-                    background: rgba(0, 188, 212, .25);
-                }
+        .live-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 6px 14px;
+            border-radius: 50px;
+            background: rgba(255,255,255,0.9);
+            border: 1px solid #e2e8f0;
+            color: var(--text-muted);
+        }
 
-        /* ---------- Container ---------- */
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--warning);
+        }
+
+        .live-status.connected .live-dot {
+            background: var(--success);
+            box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
+        }
+
+        .live-status.disconnected .live-dot {
+            background: var(--danger);
+        }
+
+        /* ============================================================
+                   Layout Container
+                   ============================================================ */
         .container {
-            padding: 24px;
+            padding: 10px 24px 40px;
             display: grid;
             gap: 20px;
             grid-template-columns: repeat(12, 1fr);
@@ -75,72 +156,77 @@
             margin: 0 auto;
         }
 
-        /* ---------- KPI Cards ---------- */
+        /* ============================================================
+                   KPI Cards
+                   ============================================================ */
         .kpi-card {
             grid-column: span 3;
-            background: rgba(255,255,255,.05);
-            border: 1px solid rgba(255,255,255,.08);
-            border-radius: 16px;
             padding: 20px;
             position: relative;
-            transition: .2s;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
         }
 
             .kpi-card:hover {
-                background: rgba(255,255,255,.08);
+                transform: translateY(-2px);
+                box-shadow: 0 12px 40px rgba(31, 38, 135, 0.1);
             }
 
             .kpi-card.alert {
-                border-color: rgba(255, 82, 82, .5);
-                background: rgba(255, 82, 82, .08);
+                border-color: rgba(239, 68, 68, 0.4);
+                background: linear-gradient(135deg, rgba(255,255,255,0.8), rgba(254, 242, 242, 0.8));
             }
 
             .kpi-card .label {
-                font-size: 12px;
-                color: #7A959B;
-                text-transform: uppercase;
-                letter-spacing: .5px;
+                font-size: 13px;
+                color: var(--text-muted);
+                font-weight: 600;
+                margin-bottom: 8px;
             }
 
             .kpi-card .value {
                 font-size: 28px;
-                font-weight: 700;
-                margin: 8px 0 4px;
+                font-weight: 800;
+                color: #0f172a;
                 direction: ltr;
                 text-align: right;
+                line-height: 1.2;
             }
 
                 .kpi-card .value .unit {
-                    font-size: 14px;
-                    font-weight: 400;
-                    color: #7A959B;
-                    margin-inline-start: 4px;
+                    font-size: 13px;
+                    font-weight: 600;
+                    color: var(--text-muted);
                 }
 
-            .kpi-card .delta {
-                font-size: 12px;
-                color: #7A959B;
+            .kpi-card .sub-value {
+                margin-top: 12px;
+                font-size: 11px;
+                color: var(--text-muted);
+                line-height: 1.5;
             }
 
             .kpi-card .icon {
                 position: absolute;
-                top: 16px;
-                inset-inline-end: 16px;
-                width: 32px;
-                height: 32px;
-                border-radius: 10px;
+                top: 20px;
+                left: 20px; /* در RTL چپ می‌شود */
+                width: 40px;
+                height: 40px;
+                border-radius: var(--radius-md);
                 display: grid;
                 place-items: center;
-                background: rgba(0, 188, 212, .15);
-                color: #26C6DA;
+                background: rgba(14, 165, 233, 0.1);
+                color: var(--accent);
+                font-size: 18px;
             }
 
-        /* ---------- Chart Cards ---------- */
+        /* ============================================================
+                   Chart Cards
+                   ============================================================ */
         .chart-card {
             grid-column: span 6;
-            background: rgba(255,255,255,.05);
-            border: 1px solid rgba(255,255,255,.08);
-            border-radius: 16px;
             padding: 20px;
         }
 
@@ -150,46 +236,47 @@
 
             .chart-card h3 {
                 margin: 0 0 16px;
-                font-size: 14px;
-                font-weight: 500;
-                color: #9BE7F0;
+                font-size: 15px;
+                font-weight: 700;
+                color: #0f172a;
                 display: flex;
                 align-items: center;
                 gap: 8px;
-                flex-wrap: wrap;
             }
 
-            .chart-card canvas {
-                max-height: 260px;
-            }
+        .chart-container {
+            position: relative;
+            height: 280px;
+            width: 100%;
+        }
 
-        /* ---------- SLO Badges ---------- */
+        /* ============================================================
+                   Badges & Buttons
+                   ============================================================ */
         .slo-badge {
-            display: inline-block;
-            padding: 2px 10px;
-            border-radius: 999px;
             font-size: 11px;
-            font-weight: 600;
-            margin-inline-start: 8px;
+            padding: 4px 10px;
+            border-radius: 50px;
+            font-weight: 700;
+            margin-right: auto; /* هل دادن به سمت چپ در RTL */
         }
 
         .slo-ok {
-            background: rgba(76, 175, 80, .2);
-            color: #B9F6CA;
+            background: rgba(16, 185, 129, 0.15);
+            color: #047857;
         }
 
         .slo-bad {
-            background: rgba(244, 67, 54, .2);
-            color: #FFCDD2;
+            background: rgba(239, 68, 68, 0.15);
+            color: #b91c1c;
         }
 
-        /* ---------- Threshold Button ---------- */
-        .btn-threshold {
+        .btn-glass {
             padding: 8px 16px;
             border-radius: 10px;
-            background: linear-gradient(135deg, #FFB020, #F57C00);
-            border: 0;
-            color: #fff;
+            border: 1px solid rgba(255,255,255,0.8);
+            background: #fff;
+            color: var(--text-main);
             font-family: inherit;
             font-size: 13px;
             font-weight: 600;
@@ -197,45 +284,78 @@
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            transition: .2s;
-            box-shadow: 0 4px 12px rgba(245, 124, 0, .3);
-        }
-
-            .btn-threshold:hover {
-                transform: translateY(-1px);
-                box-shadow: 0 6px 16px rgba(245, 124, 0, .45);
-            }
-        /* ---------- Load Test Button ---------- */
-        .btn-loadtest {
-            padding: 8px 16px;
-            border-radius: 10px;
-            background: linear-gradient(135deg, #AB47BC, #7B1FA2);
-            border: 0;
-            color: #fff;
-            font-family: inherit;
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            transition: .2s;
-            box-shadow: 0 4px 12px rgba(123, 31, 162, .35);
+            transition: all 0.2s ease;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
             text-decoration: none;
         }
 
-            .btn-loadtest:hover {
+            .btn-glass:hover {
+                background: #f8fafc;
                 transform: translateY(-1px);
-                box-shadow: 0 6px 16px rgba(123, 31, 162, .5);
-                background: linear-gradient(135deg, #BA68C8, #8E24AA);
-                color: #fff;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.06);
             }
-        /* ---------- Modal ---------- */
+
+        .btn-primary {
+            background: var(--accent);
+            color: #fff;
+            border: none;
+        }
+
+            .btn-primary:hover {
+                background: var(--accent-hover);
+            }
+
+        /* ============================================================
+                   Table
+                   ============================================================ */
+        .table-wrap {
+            width: 100%;
+            overflow: auto;
+            border-radius: var(--radius-md);
+            border: 1px solid rgba(255,255,255,0.6);
+            background: rgba(255,255,255,0.4);
+        }
+
+        .completion-table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 700px;
+            font-size: 13px;
+        }
+
+            .completion-table th, .completion-table td {
+                padding: 12px 16px;
+                text-align: right;
+                border-bottom: 1px solid rgba(0,0,0,0.04);
+                color: var(--text-main);
+            }
+
+            .completion-table th {
+                background: rgba(255,255,255,0.7);
+                color: var(--text-muted);
+                font-weight: 700;
+                position: sticky;
+                top: 0;
+            }
+
+            .completion-table tbody tr:hover {
+                background: rgba(255,255,255,0.5);
+            }
+
+        .empty-state {
+            padding: 30px;
+            text-align: center;
+            color: var(--text-muted);
+        }
+
+        /* ============================================================
+                   Modal
+                   ============================================================ */
         .modal-overlay {
             position: fixed;
             inset: 0;
-            background: rgba(0,0,0,.7);
-            backdrop-filter: blur(6px);
+            background: rgba(15, 23, 42, 0.3);
+            backdrop-filter: blur(4px);
             display: none;
             place-items: center;
             z-index: 1000;
@@ -246,356 +366,254 @@
             }
 
         .modal-box {
-            background: #0E353C;
-            border: 1px solid rgba(0, 188, 212, .3);
-            border-radius: 20px;
-            padding: 28px 32px;
-            width: min(560px, 92vw);
-            max-height: 88vh;
-            overflow-y: auto;
-            box-shadow: 0 30px 80px rgba(0,0,0,.5);
+            background: rgba(255,255,255,0.95);
+            border: 1px solid #fff;
+            border-radius: var(--radius-lg);
+            padding: 28px;
+            width: min(500px, 90vw);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
         }
 
             .modal-box h2 {
-                margin: 0 0 8px;
+                margin: 0 0 20px;
                 font-size: 18px;
-                color: #9BE7F0;
+                color: #0f172a;
                 display: flex;
                 align-items: center;
-                gap: 10px;
-            }
-
-            .modal-box .hint {
-                color: #7A959B;
-                font-size: 13px;
-                margin-bottom: 22px;
-                line-height: 1.7;
+                gap: 8px;
             }
 
         .field-row {
-            display: grid;
-            grid-template-columns: 1fr auto;
-            gap: 12px;
+            display: flex;
+            justify-content: space-between;
             align-items: center;
             padding: 12px 0;
-            border-bottom: 1px solid rgba(255,255,255,.05);
+            border-bottom: 1px solid rgba(0,0,0,0.05);
         }
 
-            .field-row:last-of-type {
-                border-bottom: 0;
-            }
-
             .field-row label {
-                color: #CFEFF4;
-                font-size: 13.5px;
+                font-size: 14px;
+                font-weight: 600;
+                color: #334155;
             }
 
-            .field-row .desc {
-                display: block;
-                color: #7A959B;
-                font-size: 11.5px;
-                margin-top: 4px;
-            }
-
-            .field-row input[type=number] {
-                width: 110px;
+            .field-row input {
+                width: 100px;
                 padding: 8px 12px;
-                border-radius: 10px;
-                border: 1px solid rgba(0, 188, 212, .3);
-                background: rgba(0,0,0,.25);
-                color: #fff;
+                border-radius: 8px;
+                border: 1px solid #cbd5e1;
+                text-align: center;
                 font-family: inherit;
                 font-size: 14px;
-                text-align: center;
                 direction: ltr;
             }
 
-            .field-row input:focus {
-                outline: none;
-                border-color: #00BCD4;
-                box-shadow: 0 0 0 3px rgba(0, 188, 212, .15);
-            }
+                .field-row input:focus {
+                    outline: none;
+                    border-color: var(--accent);
+                    box-shadow: 0 0 0 3px rgba(14,165,233,0.15);
+                }
 
         .modal-actions {
             display: flex;
-            gap: 10px;
-            margin-top: 22px;
             justify-content: flex-end;
+            gap: 10px;
+            margin-top: 24px;
         }
 
-        .btn-cancel, .btn-save {
-            padding: 11px 24px;
-            border-radius: 12px;
-            border: 0;
-            font-family: inherit;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: .2s;
-        }
-
-        .btn-cancel {
-            background: rgba(255,255,255,.08);
-            color: #CFEFF4;
-        }
-
-            .btn-cancel:hover {
-                background: rgba(255,255,255,.14);
-            }
-
-        .btn-save {
-            background: linear-gradient(135deg, #26C6DA, #00838F);
-            color: #fff;
-            box-shadow: 0 8px 18px rgba(0, 151, 167, .35);
-        }
-
-            .btn-save:hover {
-                transform: translateY(-1px);
-            }
-
-            .btn-save:disabled {
-                opacity: .6;
-                cursor: wait;
-            }
-
-        /* ---------- Toast ---------- */
+        /* ============================================================
+                   Toast
+                   ============================================================ */
         .breach-toast {
             position: fixed;
             top: 24px;
             left: 50%;
             transform: translate(-50%, -100px);
-            background: linear-gradient(135deg, #E53935, #B71C1C);
-            color: #fff;
-            padding: 14px 22px;
-            border-radius: 14px;
+            background: #fff;
+            border: 1px solid var(--danger);
+            color: var(--danger);
+            padding: 12px 24px;
+            border-radius: 50px;
             font-size: 14px;
-            box-shadow: 0 12px 30px rgba(229, 57, 53, .4);
-            transition: transform .35s cubic-bezier(.22, .61, .36, 1);
+            font-weight: 700;
+            box-shadow: 0 10px 30px rgba(239,68,68,0.2);
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             z-index: 9999;
             display: flex;
             align-items: center;
             gap: 10px;
-            max-width: 90vw;
         }
 
             .breach-toast.show {
                 transform: translate(-50%, 0);
             }
 
-        /* ---------- Live status, reports and generated-token history ---------- */
-        .live-status {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            padding: 7px 11px;
-            border-radius: 999px;
-            border: 1px solid rgba(255,255,255,.1);
-            color: #B7CDD1;
-            font-size: 12px;
-            white-space: nowrap;
-        }
-        .live-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            display: inline-block;
-            background: #FFB020;
-            box-shadow: 0 0 0 4px rgba(255,176,32,.12);
-        }
-        .live-status.connected .live-dot { background: #66BB6A; box-shadow: 0 0 0 4px rgba(102,187,106,.13); }
-        .live-status.disconnected .live-dot { background: #E53935; box-shadow: 0 0 0 4px rgba(229,57,53,.13); }
-        .btn-report {
-            padding: 8px 12px;
-            border-radius: 10px;
-            border: 1px solid rgba(38,198,218,.28);
-            background: rgba(38,198,218,.10);
-            color: #BDECF2;
-            font: inherit;
-            font-size: 12px;
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-            text-decoration: none;
-            cursor: pointer;
-        }
-        .btn-report:hover { color: #fff; background: rgba(38,198,218,.2); }
-        .kpi-card .sub-value { margin-top: 8px; font-size: 11px; color: #8CA9AF; line-height: 1.7; }
-        .chart-card .section-head {
-            display: flex;
-            gap: 12px;
-            align-items: center;
-            justify-content: space-between;
-            flex-wrap: wrap;
-            margin-bottom: 14px;
-        }
-        .chart-card .section-head h3 { margin: 0; }
-        .report-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-        .table-wrap { width: 100%; overflow: auto; border: 1px solid rgba(255,255,255,.07); border-radius: 12px; }
-        .completion-table { width: 100%; border-collapse: collapse; min-width: 680px; font-size: 12px; }
-        .completion-table th, .completion-table td { padding: 11px 13px; text-align: right; white-space: nowrap; border-bottom: 1px solid rgba(255,255,255,.06); }
-        .completion-table th { position: sticky; top: 0; background: #10383F; color: #9BE7F0; font-weight: 600; }
-        .completion-table td { color: #D8EDF0; }
-        .completion-table tbody tr:hover { background: rgba(255,255,255,.035); }
-        .completion-table tbody tr.max-row { background: rgba(255,176,32,.095); }
-        .completion-table tbody tr.max-row td:first-child::after { content: '  ★ رکورد'; color: #FFCA66; font-size: 10px; }
-        .empty-state { padding: 26px 12px; text-align: center; color: #819FA5; font-size: 13px; }
-        .section-footnote { margin-top: 10px; color: #78969C; font-size: 11px; line-height: 1.8; }
-        .kpi-card .value .unit { white-space: nowrap; }
-
-        /* ---------- Responsive ---------- */
-        @@media (max-width: 900px) {
+        /* ============================================================
+                   Responsive
+                   ============================================================ */
+        @@media (max-width: 1100px) {
             .kpi-card {
-                grid-column: span 6;
+                grid-column: span 4;
             }
 
             .chart-card {
                 grid-column: span 12;
             }
-        }
 
-        @@media (max-width: 560px) {
             .topbar {
-                padding: 12px 14px;
-                flex-wrap: wrap;
-                gap: 10px;
+                flex-direction: column;
+                border-radius: 20px;
+                gap: 16px;
             }
 
-                .topbar h1 {
-                    font-size: 14px;
-                }
-                .topbar .actions { flex-wrap: wrap; }
-                .live-status { order: 3; }
+            .nav-menu {
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+        }
 
+        @@media (max-width: 768px) {
+            .kpi-card {
+                grid-column: span 6;
+            }
+
+            .container {
+                padding: 10px 16px;
+            }
+        }
+
+        @@media (max-width: 480px) {
             .kpi-card {
                 grid-column: span 12;
+            }
+
+            .topbar h1 {
+                font-size: 16px;
             }
         }
     </style>
 </head>
 <body>
 
-    <!-- ================= Topbar ================= -->
-    <div class="topbar">
-        <h1>📊 داشبورد پایش زنده سرویس LLM</h1>
-        <div class="live-status" id="liveStatus" aria-live="polite">
-            <span class="live-dot"></span><span id="liveStatusText">در حال اتصال به جریان متریک‌ها...</span>
-        </div>
-        <div class="actions">
-            <a href="/loadtest" class="btn-loadtest">
-                <i class="fas fa-flask"></i> آزمون بار
-            </a>
-            <button id="btnThresholds" class="btn-threshold">
-                <i class="fas fa-sliders-h"></i> تنظیم آستانه‌ها
-            </button>
-            <a href="/adaptive"><i class="fas fa-sliders-h"></i> کنترل‌گر تطبیقی</a>
-            <a href="/api/dashboard/export?format=csv&count=500"><i class="fas fa-file-csv"></i> گزارش CSV</a>
-            <a href="/api/dashboard/export?format=json&count=500"><i class="fas fa-file-code"></i> گزارش JSON</a>
-            <a href="/chat"><i class="fas fa-comments"></i> چت</a>
-            <a href="/logout"><i class="fas fa-sign-out-alt"></i> خروج</a>
+    <!-- Top Navigation -->
+    <div class="topbar-container">
+        <div class="topbar">
+            <h1><i class="fas fa-server" style="color:var(--accent)"></i> پایش زنده سرویس LLM</h1>
+
+            <nav class="nav-menu">
+                <a href="/Dashboard" class="nav-link active"><i class="fas fa-chart-pie"></i> داشبورد</a>
+                <a href="/chat" class="nav-link"><i class="fas fa-comments"></i> چت</a>
+                <a href="/loadtest" class="nav-link"><i class="fas fa-flask"></i> آزمون بار</a>
+                <a href="/experiments" class="nav-link"><i class="fas fa-balance-scale"></i> آزمایشگاه A/B/C</a>
+                <a href="/adaptive" class="nav-link"><i class="fas fa-sliders-h"></i> کنترل‌گر تطبیقی</a>
+                <a href="/logout" class="nav-link" style="color:var(--danger)"><i class="fas fa-sign-out-alt"></i> خروج</a>
+            </nav>
+
+            <div class="live-status" id="liveStatus">
+                <span class="live-dot"></span><span id="liveStatusText">در حال اتصال...</span>
+            </div>
         </div>
     </div>
 
-    <!-- ================= Container ================= -->
+    <!-- Main Container -->
     <div class="container">
 
-        <!-- KPI Cards -->
-        <div class="kpi-card" id="kpiActive">
+        <!-- KPIs -->
+        <div class="kpi-card glass-panel" id="kpiActive">
             <div class="icon"><i class="fas fa-users"></i></div>
             <div class="label">مکالمات فعال</div>
             <div class="value" id="v-active">0 <span class="unit">/ <span id="v-seqmax">0</span></span></div>
-            <div class="delta">حداکثر ظرفیت: SeqMax</div>
+            <div class="sub-value">حداکثر ظرفیت: SeqMax</div>
         </div>
 
-        <div class="kpi-card" id="kpiKv">
+        <div class="kpi-card glass-panel" id="kpiKv">
             <div class="icon"><i class="fas fa-memory"></i></div>
             <div class="label">مصرف KV Cache</div>
             <div class="value"><span id="v-kv">0</span><span class="unit">%</span></div>
-            <div class="delta" id="v-kv-msg">حالت پایدار</div>
+            <div class="sub-value" id="v-kv-msg">حالت پایدار</div>
         </div>
 
-        <div class="kpi-card" id="kpiTps">
+        <div class="kpi-card glass-panel" id="kpiTps">
             <div class="icon"><i class="fas fa-bolt"></i></div>
             <div class="label">توان عملیاتی</div>
             <div class="value"><span id="v-tps">0</span><span class="unit">tok/s</span></div>
-            <div class="delta"><span id="v-bps">0</span> batch/s</div>
+            <div class="sub-value"><span id="v-bps">0</span> batch/s</div>
         </div>
 
-        <div class="kpi-card" id="kpiGpu">
+        <div class="kpi-card glass-panel" id="kpiGpu">
             <div class="icon"><i class="fas fa-microchip"></i></div>
             <div class="label">GPU</div>
             <div class="value"><span id="v-gpu">0</span><span class="unit">%</span></div>
-            <div class="delta"><span id="v-gpumem">0</span> / <span id="v-gputotal">0</span> MB</div>
+            <div class="sub-value"><span id="v-gpumem">0</span> / <span id="v-gputotal">0</span> MB</div>
         </div>
 
-        <div class="kpi-card" id="kpiTotalTokens">
+        <div class="kpi-card glass-panel" id="kpiTotalTokens">
             <div class="icon"><i class="fas fa-layer-group"></i></div>
-            <div class="label">کل توکن‌های خروجی از شروع اجرا</div>
+            <div class="label">کل توکن‌های خروجی</div>
             <div class="value" id="v-total-tokens">0</div>
             <div class="sub-value" id="v-uptime">زمان فعالیت: —</div>
         </div>
 
-        <div class="kpi-card" id="kpiMaxTokens">
+        <div class="kpi-card glass-panel" id="kpiMaxTokens">
             <div class="icon"><i class="fas fa-trophy"></i></div>
-            <div class="label">بیشترین توکن در یک پاسخ</div>
+            <div class="label">بیشترین توکن پاسخ</div>
             <div class="value" id="v-max-tokens">0 <span class="unit">token</span></div>
-            <div class="sub-value">زمان ثبت: <span id="v-max-time">هنوز ثبت نشده</span></div>
-            <div class="sub-value" id="v-max-details">سرعت/تأخیر پاسخ رکورد: —</div>
+            <div class="sub-value" id="v-max-details">هنوز ثبت نشده</div>
         </div>
 
-        <div class="kpi-card" id="kpiPeakTps">
+        <div class="kpi-card glass-panel" id="kpiPeakTps">
             <div class="icon"><i class="fas fa-gauge-high"></i></div>
-            <div class="label">بیشترین توان عملیاتی مشاهده‌شده</div>
+            <div class="label">بیشترین توان مشاهده‌شده</div>
             <div class="value"><span id="v-peak-tps">0</span><span class="unit">tok/s</span></div>
-            <div class="sub-value">نرخ تجمعی میانگین: <span id="v-average-tps">0</span> tok/s</div>
+            <div class="sub-value">میانگین: <span id="v-average-tps">0</span> tok/s</div>
         </div>
 
-        <div class="kpi-card" id="kpiCompleted">
+        <div class="kpi-card glass-panel" id="kpiCompleted">
             <div class="icon"><i class="fas fa-check-double"></i></div>
             <div class="label">پاسخ‌های تکمیل‌شده</div>
             <div class="value" id="v-completed">0</div>
-            <div class="sub-value">بیشترین سرعت پایدار یک پاسخ: <span id="v-max-response-tps">0</span> tok/s</div>
+            <div class="sub-value">بیشترین سرعت پایدار: <span id="v-max-response-tps">0</span> tok/s</div>
         </div>
 
-        <!-- Latency charts -->
-        <div class="chart-card wide">
+        <!-- Charts -->
+        <div class="chart-card glass-panel wide">
             <h3>
-                تأخیر سرور تا اولین توکن (TTFT) و فاصله‌ی بین توکن‌ها (TPOT) — p50 / p95 / p99
+                <i class="fas fa-stopwatch"></i> تأخیر سرور (TTFT / TPOT) — P50 / P95 / P99
                 <span class="slo-badge slo-ok" id="slo-ttft">TTFT: OK</span>
                 <span class="slo-badge slo-ok" id="slo-tpot">TPOT: OK</span>
             </h3>
-            <canvas id="chart-latency"></canvas>
+            <div class="chart-container"><canvas id="chart-latency"></canvas></div>
         </div>
 
-        <!-- Throughput -->
-        <div class="chart-card wide">
-            <h3>توان عملیاتی توکن در پنجره‌ی پنج‌ثانیه‌ای <span class="slo-badge slo-ok" id="rate-note">نرخ زنده</span></h3>
-            <canvas id="chart-throughput"></canvas>
+        <div class="chart-card glass-panel wide">
+            <h3><i class="fas fa-chart-line"></i> توان عملیاتی توکن (پنجره ۵ ثانیه‌ای)</h3>
+            <div class="chart-container"><canvas id="chart-throughput"></canvas></div>
         </div>
 
-        <!-- Resources + Load -->
-        <div class="chart-card">
-            <h3>مصرف منابع</h3>
-            <canvas id="chart-resources"></canvas>
+        <div class="chart-card glass-panel">
+            <h3><i class="fas fa-server"></i> مصرف منابع (GPU / KV)</h3>
+            <div class="chart-container"><canvas id="chart-resources"></canvas></div>
         </div>
 
-        <div class="chart-card">
-            <h3>بار هم‌زمانی</h3>
-            <canvas id="chart-load"></canvas>
+        <div class="chart-card glass-panel">
+            <h3><i class="fas fa-network-wired"></i> بار هم‌زمانی (Active / Queue)</h3>
+            <div class="chart-container"><canvas id="chart-load"></canvas></div>
         </div>
 
-        <!-- Error rate -->
-        <div class="chart-card wide">
-            <h3>شمارنده‌ی تجمعی رخدادهای NoKvSlot و Timeout</h3>
-            <canvas id="chart-errors"></canvas>
+        <div class="chart-card glass-panel wide">
+            <h3><i class="fas fa-triangle-exclamation"></i> خطاهای تجمعی (NoKvSlot / Timeout)</h3>
+            <div class="chart-container"><canvas id="chart-errors"></canvas></div>
         </div>
 
-        <div class="chart-card wide" id="completionHistoryCard">
-            <div class="section-head">
-                <h3><i class="fas fa-list-ol"></i> پاسخ‌های اخیر مدل و رکورد بیشترین توکن</h3>
-                <div class="report-actions">
-                    <button type="button" class="btn-report" id="refreshCompletions"><i class="fas fa-rotate"></i> به‌روزرسانی</button>
-                    <a class="btn-report" href="/api/dashboard/export?format=csv&count=500"><i class="fas fa-file-csv"></i> خروجی CSV</a>
-                    <a class="btn-report" href="/api/dashboard/export?format=json&count=500"><i class="fas fa-file-code"></i> خروجی JSON</a>
+        <!-- Table -->
+        <div class="chart-card glass-panel wide" id="completionHistoryCard">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+                <h3 style="margin:0;"><i class="fas fa-list-ol"></i> پاسخ‌های اخیر مدل</h3>
+                <div style="display:flex; gap:8px;">
+                    <button type="button" class="btn-glass" id="refreshCompletions"><i class="fas fa-rotate"></i> به‌روزرسانی</button>
+                    <a class="btn-glass" href="/api/dashboard/export?format=csv&count=500"><i class="fas fa-file-csv"></i> CSV</a>
+                    <a class="btn-glass" href="/api/dashboard/export?format=json&count=500"><i class="fas fa-file-code"></i> JSON</a>
+                    <button type="button" class="btn-glass" id="btnThresholds"><i class="fas fa-sliders-h"></i> آستانه‌ها</button>
                 </div>
             </div>
             <div class="table-wrap">
@@ -615,131 +633,97 @@
                     </tbody>
                 </table>
             </div>
-            <div class="section-footnote">
-                بیشترین تعداد توکن مربوط به یک پاسخ تکمیل‌شده است. آمار تجمعی از شروع اجرای فعلی برنامه محاسبه می‌شود؛ تاریخچه‌ی تفصیلی در حافظه نگهداری می‌شود و در هر اجرا حداکثر ۵۰۰ پاسخ آخر برای جدول/خروجی در دسترس است. متن prompt و پاسخ برای حفظ حریم خصوصی ذخیره نمی‌شود.
-            </div>
         </div>
 
     </div>
 
-    <!-- ================= Modal تنظیم آستانه‌ها ================= -->
+    <!-- Modal -->
     <div class="modal-overlay" id="thresholdModal">
         <div class="modal-box">
-            <h2><i class="fas fa-sliders-h"></i> تنظیم آستانه‌های SLO</h2>
-            <p class="hint">
-                این مقادیر به عنوان خطوط مرجع در نمودارها رسم می‌شوند و در صورت تجاوز،
-                هشدار ثبت می‌گردد.
-            </p>
+            <h2><i class="fas fa-sliders-h" style="color:var(--accent)"></i> تنظیم آستانه‌های SLO</h2>
+            <p style="font-size:13px; color:var(--text-muted); margin-bottom:20px;">این مقادیر در نمودارها به عنوان خط مرجع رسم شده و در صورت تجاوز، هشدار ثبت می‌گردد.</p>
 
             <div class="field-row">
-                <label>
-                    حداکثر p95-TTFT
-                    <span class="desc">زمان تا اولین توکن (میلی‌ثانیه)</span>
-                </label>
+                <label>حداکثر p95-TTFT (ms)</label>
                 <input type="number" id="th-ttft" min="100" max="30000" step="100" />
             </div>
-
             <div class="field-row">
-                <label>
-                    حداکثر p95-TPOT
-                    <span class="desc">زمان به ازای هر توکن (میلی‌ثانیه)</span>
-                </label>
+                <label>حداکثر p95-TPOT (ms)</label>
                 <input type="number" id="th-tpot" min="50" max="5000" step="50" />
             </div>
-
             <div class="field-row">
-                <label>
-                    حداکثر مصرف KV Cache
-                    <span class="desc">درصد از ظرفیت کل</span>
-                </label>
+                <label>حداکثر مصرف KV Cache (%)</label>
                 <input type="number" id="th-kv" min="10" max="100" step="5" />
             </div>
-
             <div class="field-row">
-                <label>
-                    حداکثر مصرف حافظه‌ی GPU
-                    <span class="desc">درصد</span>
-                </label>
+                <label>حداکثر مصرف GPU (%)</label>
                 <input type="number" id="th-gpumem" min="10" max="100" step="5" />
             </div>
-
             <div class="field-row">
-                <label>
-                    حداکثر بار GPU
-                    <span class="desc">درصد</span>
-                </label>
-                <input type="number" id="th-gpuutil" min="10" max="100" step="5" />
-            </div>
-
-            <div class="field-row">
-                <label>
-                    حداکثر نرخ خطا
-                    <span class="desc">درصد</span>
-                </label>
+                <label>حداکثر نرخ خطا (%)</label>
                 <input type="number" id="th-error" min="0.1" max="10" step="0.1" />
             </div>
 
             <div class="modal-actions">
-                <button class="btn-cancel" id="btnCancelTh">انصراف</button>
-                <button class="btn-save" id="btnSaveTh">
-                    <i class="fas fa-save"></i> ذخیره
-                </button>
+                <button class="btn-glass" id="btnCancelTh">انصراف</button>
+                <button class="btn-glass btn-primary" id="btnSaveTh"><i class="fas fa-save"></i> ذخیره</button>
             </div>
         </div>
     </div>
 
-    <!-- ================= Toast نقض آستانه ================= -->
+    <!-- Toast -->
     <div class="breach-toast" id="breachToast">
         <i class="fas fa-exclamation-triangle"></i>
         <span id="breachMessage"></span>
     </div>
 
-    <!-- ================= SignalR + Scripts ================= -->
+    <!-- Scripts -->
     <script src="~/lib/microsoft/signalr/dist/browser/signalr.js"></script>
     <script>
-        // ============================================================
-        // Chart Setup
-        // ============================================================
-        const MAX_POINTS = 120; // ۲ دقیقه با نمونه‌ی ۱ ثانیه‌ای
+        "use strict";
 
+        // ============================================================
+        // Utilities
+        // ============================================================
+        const MAX_POINTS = 120;
         const labels = [];
+
+        // آرایه‌های داده
         const dataTtftP50 = [], dataTtftP95 = [], dataTtftP99 = [];
         const dataTpotP50 = [], dataTpotP95 = [], dataTpotP99 = [];
         const dataGpu = [], dataKv = [], dataTokens = [];
         const dataActive = [], dataQueued = [];
         const dataNoKv = [], dataTimeout = [];
 
-        function pushData(arr, v) {
-            arr.push(v);
-            if (arr.length > MAX_POINTS) arr.shift();
+        function pushData(arr, v) { arr.push(v); if (arr.length > MAX_POINTS) arr.shift(); }
+        function pushLabel(t) { labels.push(new Date(t).toLocaleTimeString('fa-IR')); if (labels.length > MAX_POINTS) labels.shift(); }
+        function safeNumber(v) { return Number.isFinite(Number(v)) ? Number(v) : 0; }
+        function formatNumber(v, digits = 1) { return new Intl.NumberFormat('fa-IR', { maximumFractionDigits: digits }).format(safeNumber(v)); }
+        function formatDuration(totalSeconds) {
+            const s = Math.max(0, Math.floor(safeNumber(totalSeconds)));
+            const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+            return h > 0 ? `${h} ساعت ${m} دقیقه` : m > 0 ? `${m} دقیقه ${sec} ثانیه` : `${sec} ثانیه`;
+        }
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, ch => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[ch]);
         }
 
-        function pushLabel(t) {
-            labels.push(new Date(t).toLocaleTimeString('fa-IR'));
-            if (labels.length > MAX_POINTS) labels.shift();
-        }
-
+        // ============================================================
+        // Chart Configurations (Light Theme)
+        // ============================================================
+        const chartFont = { family: 'KalamehWeb, sans-serif' };
         const commonOptions = {
-            responsive: true,
-            animation: false,
+            responsive: true, maintainAspectRatio: false, animation: false,
             interaction: { mode: 'index', intersect: false },
             plugins: {
-                legend: {
-                    labels: {
-                        color: '#9BE7F0',
-                        font: { family: 'Vazirmatn', size: 11 }
-                    }
-                }
+                legend: { labels: { color: '#475569', font: { ...chartFont, size: 12, weight: 'bold' } } },
+                tooltip: { titleFont: chartFont, bodyFont: chartFont }
             },
             scales: {
-                x: {
-                    ticks: { color: '#7A959B', font: { family: 'Vazirmatn', size: 10 } },
-                    grid: { color: 'rgba(255,255,255,.04)' }
-                },
-                y: {
-                    ticks: { color: '#7A959B', font: { family: 'Vazirmatn', size: 10 } },
-                    grid: { color: 'rgba(255,255,255,.04)' }
-                }
+                x: { ticks: { color: '#64748b', font: chartFont }, grid: { color: 'rgba(148, 163, 184, 0.1)' } },
+                y: { ticks: { color: '#64748b', font: chartFont }, grid: { color: 'rgba(148, 163, 184, 0.1)' }, beginAtZero: true }
             }
         };
 
@@ -748,56 +732,14 @@
             data: {
                 labels,
                 datasets: [
-                    { label: 'TTFT p50', data: dataTtftP50, borderColor: '#26C6DA', backgroundColor: 'transparent', tension: .3, borderWidth: 2 },
-                    { label: 'TTFT p95', data: dataTtftP95, borderColor: '#FFB020', backgroundColor: 'transparent', tension: .3, borderWidth: 2 },
-                    { label: 'TTFT p99', data: dataTtftP99, borderColor: '#E53935', backgroundColor: 'transparent', tension: .3, borderWidth: 2, borderDash: [5, 5] },
-                    { label: 'TPOT p50', data: dataTpotP50, borderColor: '#66BB6A', backgroundColor: 'transparent', tension: .3, borderWidth: 2 },
-                    { label: 'TPOT p95', data: dataTpotP95, borderColor: '#AB47BC', backgroundColor: 'transparent', tension: .3, borderWidth: 2 },
+                    { label: 'TTFT p50', data: dataTtftP50, borderColor: '#0ea5e9', backgroundColor: 'transparent', tension: .3, borderWidth: 2, pointRadius: 0 },
+                    { label: 'TTFT p95', data: dataTtftP95, borderColor: '#f59e0b', backgroundColor: 'transparent', tension: .3, borderWidth: 2, pointRadius: 0 },
+                    { label: 'TTFT p99', data: dataTtftP99, borderColor: '#ef4444', backgroundColor: 'transparent', tension: .3, borderWidth: 2, borderDash: [5, 5], pointRadius: 0 },
+                    { label: 'TPOT p50', data: dataTpotP50, borderColor: '#10b981', backgroundColor: 'transparent', tension: .3, borderWidth: 2, pointRadius: 0 },
+                    { label: 'TPOT p95', data: dataTpotP95, borderColor: '#8b5cf6', backgroundColor: 'transparent', tension: .3, borderWidth: 2, pointRadius: 0 },
                 ]
             },
-            options: { ...commonOptions }
-        });
-
-        const chartResources = new Chart(document.getElementById('chart-resources'), {
-            type: 'line',
-            data: {
-                labels,
-                datasets: [
-                    { label: 'GPU %', data: dataGpu, borderColor: '#26C6DA', backgroundColor: 'rgba(38,198,218,.1)', fill: true, tension: .3, borderWidth: 2 },
-                    { label: 'KV Cache %', data: dataKv, borderColor: '#FFB020', backgroundColor: 'rgba(255,176,32,.1)', fill: true, tension: .3, borderWidth: 2 }
-                ]
-            },
-            options: {
-                ...commonOptions,
-                scales: {
-                    ...commonOptions.scales,
-                    y: { ...commonOptions.scales.y, max: 100, min: 0 }
-                }
-            }
-        });
-
-        const chartLoad = new Chart(document.getElementById('chart-load'), {
-            type: 'line',
-            data: {
-                labels,
-                datasets: [
-                    { label: 'مکالمات فعال', data: dataActive, borderColor: '#66BB6A', backgroundColor: 'rgba(102,187,106,.1)', fill: true, tension: .3, borderWidth: 2 },
-                    { label: 'در صف', data: dataQueued, borderColor: '#AB47BC', backgroundColor: 'rgba(171,71,188,.1)', fill: true, tension: .3, borderWidth: 2 }
-                ]
-            },
-            options: { ...commonOptions }
-        });
-
-        const chartErrors = new Chart(document.getElementById('chart-errors'), {
-            type: 'line',
-            data: {
-                labels,
-                datasets: [
-                    { label: 'NoKvSlot', data: dataNoKv, borderColor: '#E53935', backgroundColor: 'rgba(229,57,53,.1)', fill: true, tension: .3, borderWidth: 2 },
-                    { label: 'Timeout', data: dataTimeout, borderColor: '#FFB020', backgroundColor: 'rgba(255,176,32,.1)', fill: true, tension: .3, borderWidth: 2 }
-                ]
-            },
-            options: { ...commonOptions }
+            options: commonOptions
         });
 
         const chartThroughput = new Chart(document.getElementById('chart-throughput'), {
@@ -805,24 +747,53 @@
             data: {
                 labels,
                 datasets: [
-                    { label: 'تعداد توکن در ثانیه (پنجره ۵ ثانیه)', data: dataTokens, borderColor: '#26C6DA', backgroundColor: 'rgba(38,198,218,.12)', fill: true, tension: .2, borderWidth: 2, pointRadius: 0 }
+                    { label: 'توکن در ثانیه', data: dataTokens, borderColor: '#0ea5e9', backgroundColor: 'rgba(14, 165, 233, 0.15)', fill: true, tension: .2, borderWidth: 2, pointRadius: 0 }
                 ]
             },
-            options: { ...commonOptions, scales: { ...commonOptions.scales, y: { ...commonOptions.scales.y, beginAtZero: true } } }
+            options: commonOptions
+        });
+
+        const chartResources = new Chart(document.getElementById('chart-resources'), {
+            type: 'line',
+            data: {
+                labels,
+                datasets: [
+                    { label: 'GPU %', data: dataGpu, borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.1)', fill: true, tension: .3, borderWidth: 2, pointRadius: 0 },
+                    { label: 'KV Cache %', data: dataKv, borderColor: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.1)', fill: true, tension: .3, borderWidth: 2, pointRadius: 0 }
+                ]
+            },
+            options: { ...commonOptions, scales: { ...commonOptions.scales, y: { ...commonOptions.scales.y, max: 100, min: 0 } } }
+        });
+
+        const chartLoad = new Chart(document.getElementById('chart-load'), {
+            type: 'line',
+            data: {
+                labels,
+                datasets: [
+                    { label: 'مکالمات فعال', data: dataActive, borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.1)', fill: true, tension: .3, borderWidth: 2, pointRadius: 0 },
+                    { label: 'در صف', data: dataQueued, borderColor: '#8b5cf6', backgroundColor: 'rgba(139, 92, 246, 0.1)', fill: true, tension: .3, borderWidth: 2, pointRadius: 0 }
+                ]
+            },
+            options: commonOptions
+        });
+
+        const chartErrors = new Chart(document.getElementById('chart-errors'), {
+            type: 'line',
+            data: {
+                labels,
+                datasets: [
+                    { label: 'NoKvSlot', data: dataNoKv, borderColor: '#ef4444', backgroundColor: 'rgba(239, 68, 68, 0.1)', fill: true, tension: .3, borderWidth: 2, pointRadius: 0 },
+                    { label: 'Timeout', data: dataTimeout, borderColor: '#f97316', backgroundColor: 'rgba(249, 115, 22, 0.1)', fill: true, tension: .3, borderWidth: 2, pointRadius: 0 }
+                ]
+            },
+            options: commonOptions
         });
 
         // ============================================================
-        // KPI Update
+        // UI Updates
         // ============================================================
-        const numberFormat = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 });
-        function safeNumber(v) { return Number.isFinite(Number(v)) ? Number(v) : 0; }
-        function formatNumber(v, digits = 1) {
-            return new Intl.NumberFormat('fa-IR', { maximumFractionDigits: digits }).format(safeNumber(v));
-        }
-
         function updateKpi(s) {
-            document.getElementById('v-active').firstChild.nodeValue = formatNumber(s.activeConversations, 0) + ' ';
-            document.getElementById('v-seqmax').textContent = formatNumber(s.maxSequences, 0);
+            document.getElementById('v-active').innerHTML = `${formatNumber(s.activeConversations, 0)} <span class="unit">/ <span id="v-seqmax">${formatNumber(s.maxSequences, 0)}</span></span>`;
             document.getElementById('v-kv').textContent = formatNumber(s.kvCacheUsagePercent);
             document.getElementById('v-tps').textContent = formatNumber(s.tokensPerSecond);
             document.getElementById('v-bps').textContent = formatNumber(s.batchesPerSecond);
@@ -831,12 +802,12 @@
             document.getElementById('v-gputotal').textContent = formatNumber(s.gpuMemoryTotalMb, 0);
             document.getElementById('v-total-tokens').textContent = formatNumber(s.totalOutputTokens, 0);
             document.getElementById('v-uptime').textContent = 'زمان فعالیت: ' + formatDuration(s.uptimeSeconds);
+
             document.getElementById('v-max-tokens').innerHTML = `${formatNumber(s.maxOutputTokensPerResponse, 0)} <span class="unit">token</span>`;
-            document.getElementById('v-max-time').textContent = s.maxOutputTokensAt
-                ? new Date(s.maxOutputTokensAt).toLocaleString('fa-IR') : 'هنوز ثبت نشده';
             document.getElementById('v-max-details').textContent = s.maxOutputTokensAt
-                ? `سرعت پایدار: ${formatNumber(s.maxOutputTokensRequestTps)} tok/s · TTFT: ${formatNumber(s.maxOutputTokensServerTtftMs)} ms · TPOT: ${formatNumber(s.maxOutputTokensTpotMs)} ms`
+                ? `سرعت: ${formatNumber(s.maxOutputTokensRequestTps)} tok/s · TTFT: ${formatNumber(s.maxOutputTokensServerTtftMs)} ms`
                 : 'هنوز پاسخ تکمیل‌شده‌ای ثبت نشده است';
+
             document.getElementById('v-peak-tps').textContent = formatNumber(s.peakTokensPerSecond);
             document.getElementById('v-average-tps').textContent = formatNumber(s.averageTokensPerSecond);
             document.getElementById('v-completed').textContent = formatNumber(s.completedResponses, 0);
@@ -845,11 +816,11 @@
             const kvCard = document.getElementById('kpiKv');
             const kvMsg = document.getElementById('v-kv-msg');
             if (s.kvCacheUsagePercent > 90) {
-                kvCard.classList.add('alert'); kvMsg.textContent = '⚠️ نزدیک به اشباع';
+                kvCard.classList.add('alert'); kvMsg.textContent = '⚠️ نزدیک به اشباع'; kvMsg.style.color = 'var(--danger)';
             } else if (s.kvCacheUsagePercent > 75) {
-                kvCard.classList.add('alert'); kvMsg.textContent = 'در حال افزایش';
+                kvCard.classList.add('alert'); kvMsg.textContent = 'در حال افزایش'; kvMsg.style.color = 'var(--warning)';
             } else {
-                kvCard.classList.remove('alert'); kvMsg.textContent = 'حالت پایدار';
+                kvCard.classList.remove('alert'); kvMsg.textContent = 'حالت پایدار'; kvMsg.style.color = 'var(--text-muted)';
             }
 
             const ttftLimit = currentThresholds.ttftP95Max || 2000;
@@ -868,18 +839,8 @@
             }
         }
 
-        function formatDuration(totalSeconds) {
-            const s = Math.max(0, Math.floor(safeNumber(totalSeconds)));
-            const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-            return h > 0 ? `${h} ساعت ${m} دقیقه` : m > 0 ? `${m} دقیقه ${sec} ثانیه` : `${sec} ثانیه`;
-        }
-
-        // ============================================================
-        // Chart Update
-        // ============================================================
         function updateCharts(s) {
             pushLabel(s.timestamp);
-
             pushData(dataTtftP50, s.ttftP50);
             pushData(dataTtftP95, s.ttftP95);
             pushData(dataTtftP99, s.ttftP99);
@@ -902,7 +863,7 @@
         }
 
         // ============================================================
-        // SignalR Connection
+        // SignalR
         // ============================================================
         const conn = new signalR.HubConnectionBuilder()
             .withUrl('/metricsHub')
@@ -920,42 +881,33 @@
         conn.on('MetricUpdate', (sample) => {
             updateKpi(sample);
             updateCharts(sample);
-            setConnectionStatus('connected', 'پایش زنده فعال · ' + new Date(sample.timestamp).toLocaleTimeString('fa-IR'));
+            setConnectionStatus('connected', 'پایش زنده');
         });
 
-        conn.onreconnecting(() => setConnectionStatus('disconnected', 'ارتباط قطع شده؛ تلاش برای اتصال مجدد...'));
-        conn.onreconnected(() => setConnectionStatus('connected', 'ارتباط پایدار شد'));
-        conn.onclose(() => setConnectionStatus('disconnected', 'ارتباط با MetricsHub برقرار نیست'));
+        conn.onreconnecting(() => setConnectionStatus('disconnected', 'اتصال مجدد...'));
+        conn.onreconnected(() => setConnectionStatus('connected', 'اتصال پایدار'));
+        conn.onclose(() => setConnectionStatus('disconnected', 'قطع ارتباط'));
 
         conn.on('ThresholdBreach', (breach) => {
             const msg = `${breach.metricName}: ${breach.value.toFixed(1)} (حد: ${breach.threshold})`;
-            showToast(`⚠️ ${msg}`, '#E53935');
+            showToast(`⚠️ ${msg}`, '#ef4444');
         });
 
         conn.start()
-            .then(() => setConnectionStatus('connected', 'اتصال برقرار شد؛ در انتظار متریک'))
-            .catch(err => {
-                setConnectionStatus('disconnected', 'خطا در اتصال به MetricsHub');
-                console.error('MetricsHub error:', err);
-            });
+            .then(() => setConnectionStatus('connected', 'اتصال برقرار شد'))
+            .catch(err => { setConnectionStatus('disconnected', 'خطا در اتصال'); console.error(err); });
 
         // ============================================================
-        // Threshold Modal
+        // Thresholds
         // ============================================================
         let currentThresholds = {};
-
         const modal = document.getElementById('thresholdModal');
-        const btnThresholds = document.getElementById('btnThresholds');
-        const btnCancelTh = document.getElementById('btnCancelTh');
-        const btnSaveTh = document.getElementById('btnSaveTh');
-
         const inputs = {
-            ttft:    document.getElementById('th-ttft'),
-            tpot:    document.getElementById('th-tpot'),
-            kv:      document.getElementById('th-kv'),
-            gpumem:  document.getElementById('th-gpumem'),
-            gpuutil: document.getElementById('th-gpuutil'),
-            error:   document.getElementById('th-error')
+            ttft: document.getElementById('th-ttft'),
+            tpot: document.getElementById('th-tpot'),
+            kv: document.getElementById('th-kv'),
+            gpumem: document.getElementById('th-gpumem'),
+            error: document.getElementById('th-error')
         };
 
         async function loadThresholds() {
@@ -963,80 +915,65 @@
                 const r = await fetch('/api/thresholds');
                 const t = await r.json();
                 currentThresholds = t;
-                inputs.ttft.value    = t.ttftP95Max;
-                inputs.tpot.value    = t.tpotP95Max;
-                inputs.kv.value      = t.kvCacheMax;
-                inputs.gpumem.value  = t.gpuMemoryMax;
-                inputs.gpuutil.value = t.gpuUtilizationMax;
-                inputs.error.value   = t.errorRateMax;
-            } catch (e) {
-                console.error('خطا در بارگذاری آستانه‌ها', e);
-            }
+                inputs.ttft.value = t.ttftP95Max;
+                inputs.tpot.value = t.tpotP95Max;
+                inputs.kv.value = t.kvCacheMax;
+                inputs.gpumem.value = t.gpuMemoryMax;
+                inputs.error.value = t.errorRateMax;
+            } catch (e) { console.error(e); }
         }
 
-        btnThresholds.addEventListener('click', async () => {
+        document.getElementById('btnThresholds').addEventListener('click', async () => {
             await loadThresholds();
             modal.classList.add('show');
         });
+        document.getElementById('btnCancelTh').addEventListener('click', () => modal.classList.remove('show'));
 
-        btnCancelTh.addEventListener('click', () => modal.classList.remove('show'));
-
-        modal.addEventListener('click', (e) => {
-            if (e.target === modal) modal.classList.remove('show');
-        });
-
-        btnSaveTh.addEventListener('click', async () => {
-            btnSaveTh.disabled = true;
+        document.getElementById('btnSaveTh').addEventListener('click', async (e) => {
+            const btn = e.currentTarget; btn.disabled = true;
             try {
                 const body = {
-                    ttftP95Max:        parseFloat(inputs.ttft.value),
-                    tpotP95Max:        parseFloat(inputs.tpot.value),
-                    kvCacheMax:        parseFloat(inputs.kv.value),
-                    gpuMemoryMax:      parseFloat(inputs.gpumem.value),
-                    gpuUtilizationMax: parseFloat(inputs.gpuutil.value),
-                    errorRateMax:      parseFloat(inputs.error.value)
+                    ttftP95Max: parseFloat(inputs.ttft.value),
+                    tpotP95Max: parseFloat(inputs.tpot.value),
+                    kvCacheMax: parseFloat(inputs.kv.value),
+                    gpuMemoryMax: parseFloat(inputs.gpumem.value),
+                    gpuUtilizationMax: currentThresholds.gpuUtilizationMax || 95, // حفظ مقدار قبلی
+                    errorRateMax: parseFloat(inputs.error.value)
                 };
                 const r = await fetch('/api/thresholds', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(body)
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
                 });
                 if (r.ok) {
                     currentThresholds = body;
-                    showToast('✅ آستانه‌ها با موفقیت ذخیره شد', '#4CAF50');
+                    showToast('✅ آستانه‌ها ذخیره شد', '#10b981');
                     modal.classList.remove('show');
-                } else {
-                    showToast('❌ خطا در ذخیره‌سازی', '#E53935');
-                }
-            } catch (e) {
-                showToast('❌ خطا: ' + e.message, '#E53935');
-            } finally {
-                btnSaveTh.disabled = false;
-            }
+                } else throw new Error();
+            } catch { showToast('❌ خطا در ذخیره‌سازی', '#ef4444'); }
+            finally { btn.disabled = false; }
         });
 
         // ============================================================
-        // Recent completions + downloadable reports
+        // Recent Completions Table
         // ============================================================
         async function loadRecentCompletions() {
             const tbody = document.getElementById('completionRows');
             try {
                 const response = await fetch('/api/dashboard/completions?count=20', { cache: 'no-store' });
-                if (!response.ok) throw new Error('خطا در دریافت پاسخ‌های اخیر');
+                if (!response.ok) throw new Error('Network error');
                 const rows = await response.json();
                 if (!Array.isArray(rows) || rows.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="6" class="empty-state">هنوز پاسخی تکمیل نشده است. پس از اولین گفت‌وگو، آمار در این جدول ظاهر می‌شود.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="6" class="empty-state">هنوز پاسخی تکمیل نشده است.</td></tr>';
                     return;
                 }
                 const snapshotResponse = await fetch('/api/dashboard/snapshot', { cache: 'no-store' });
                 const snapshot = snapshotResponse.ok ? await snapshotResponse.json() : {};
                 const maxTokens = Number(snapshot.maxOutputTokensPerResponse || 0);
+
                 tbody.innerHTML = rows.map(item => {
-                    const isMax = Number(item.outputTokens || 0) === maxTokens && maxTokens > 0;
                     const date = item.completedAt ? new Date(item.completedAt).toLocaleString('fa-IR') : '—';
-                    return `<tr class="${isMax ? 'max-row' : ''}">
+                    return `<tr>
                         <td>${escapeHtml(date)}</td>
-                        <td>${formatNumber(item.outputTokens, 0)}</td>
+                        <td style="font-weight:bold;">${formatNumber(item.outputTokens, 0)} ${Number(item.outputTokens) === maxTokens ? '🏆' : ''}</td>
                         <td>${formatNumber(item.requestTps)}</td>
                         <td>${formatNumber(item.serverTtftMs)}</td>
                         <td>${formatNumber(item.generationDurationMs)}</td>
@@ -1044,19 +981,11 @@
                     </tr>`;
                 }).join('');
             } catch (err) {
-                tbody.innerHTML = `<tr><td colspan="6" class="empty-state">خطا در بارگذاری تاریخچه: ${escapeHtml(err.message)}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="6" class="empty-state" style="color:var(--danger)">خطا در بارگذاری تاریخچه</td></tr>`;
             }
         }
 
-        function escapeHtml(value) {
-            return String(value ?? '').replace(/[&<>"']/g, ch => ({
-                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-            })[ch]);
-        }
-
         document.getElementById('refreshCompletions').addEventListener('click', loadRecentCompletions);
-        loadRecentCompletions();
-        setInterval(loadRecentCompletions, 5000);
 
         // ============================================================
         // Toast
@@ -1065,14 +994,20 @@
         function showToast(message, color) {
             const toast = document.getElementById('breachToast');
             document.getElementById('breachMessage').textContent = message;
-            toast.style.background = `linear-gradient(135deg, ${color}, ${color}cc)`;
+            toast.style.borderColor = color;
+            toast.style.color = color;
             toast.classList.add('show');
             clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => toast.classList.remove('show'), 5000);
+            toastTimer = setTimeout(() => toast.classList.remove('show'), 4000);
         }
 
+        // ============================================================
+        // Init
+        // ============================================================
         (async function init() {
             await loadThresholds();
+            loadRecentCompletions();
+            setInterval(loadRecentCompletions, 10000); // هر ۱۰ ثانیه جدول آپدیت شود
 
             try {
                 const r = await fetch('/api/dashboard/snapshot');
@@ -1082,6 +1017,5 @@
             } catch { /* ignore */ }
         })();
     </script>
-
 </body>
 </html>
