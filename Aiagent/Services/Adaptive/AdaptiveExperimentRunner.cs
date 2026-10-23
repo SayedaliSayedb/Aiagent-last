@@ -1,0 +1,208 @@
+﻿using Aiagent.Services.LoadTesting;
+using System.Collections.Concurrent;
+
+namespace Aiagent.Services.Adaptive;
+
+public sealed class AdaptiveExperimentRunner
+{
+    private static readonly string[] DefaultPrompts = new[]
+    {
+        "Explain the theory of relativity in simple terms.",
+        "Write a python function to sort a list.",
+        "What are the main causes of World War II?",
+        "Translate 'Good morning' to French and Spanish.",
+        "How does a neural network learn?"
+    };
+
+    private readonly ILogger<AdaptiveExperimentRunner> _logger;
+    private readonly AdaptiveControllerState _state;
+    private readonly LoadTestService _loadTest;
+    private readonly AdaptiveControllerRuntimeConfig _config;
+    private readonly ConcurrentDictionary<string, ExperimentRun> _runs = new();
+    private readonly SemaphoreSlim _startLock = new(1, 1);
+
+    public AdaptiveExperimentRunner(
+        ILogger<AdaptiveExperimentRunner> logger,
+        AdaptiveControllerState state,
+        LoadTestService loadTest,
+        AdaptiveControllerRuntimeConfig config)
+    {
+        _logger = logger;
+        _state = state;
+        _loadTest = loadTest;
+        _config = config;
+    }
+
+    public ExperimentRun? GetRun(string runId) => _runs.TryGetValue(runId, out var r) ? r : null;
+    public IReadOnlyList<ExperimentRun> GetRecentRuns() => _runs.Values.OrderByDescending(r => r.StartedAt).Take(5).ToList();
+
+    public async Task<ExperimentRun> StartAsync(ExperimentRequest request, string baseUrl, CancellationToken ct)
+    {
+        await _startLock.WaitAsync(ct);
+        try
+        {
+            if (_runs.Values.Any(r => r.Status == ExperimentStatus.Running))
+                throw new InvalidOperationException("Another experiment is currently running.");
+
+            var run = new ExperimentRun
+            {
+                RunId = Guid.NewGuid().ToString("N")[..8],
+                Request = request
+            };
+            run.Cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            _runs[run.RunId] = run;
+
+            _ = Task.Run(() => ExecuteExperimentAsync(run, baseUrl, run.Cts.Token), CancellationToken.None);
+            return run;
+        }
+        finally
+        {
+            _startLock.Release();
+        }
+    }
+
+    public bool Cancel(string runId)
+    {
+        var run = GetRun(runId);
+        if (run?.Status != ExperimentStatus.Running) return false;
+        try { run.Cts?.Cancel(); return true; }
+        catch { return false; }
+    }
+
+    private async Task ExecuteExperimentAsync(ExperimentRun run, string baseUrl, CancellationToken ct)
+    {
+        run.Status = ExperimentStatus.Running;
+        _logger.LogInformation("Experiment {Id} started.", run.RunId);
+
+        var originalMode = _state.Mode;
+        var originalTarget = _state.TargetConcurrency;
+
+        try
+        {
+            _state.SweepLock = true; // جلوگیری از دخالت کنترل‌گر در سناریوهای Fixed و Threshold
+
+            // سناریو ۱: خط پایه با تنظیم ثابت
+            run.CurrentScenario = "Fixed";
+            _state.TrySetMode("ObserveOnly", out _);
+            _state.SetTargetConcurrency(run.Request.FixedTarget, "experiment: fixed baseline", "experiment");
+            var fixedResult = await RunScenarioAsync(run, "Fixed", baseUrl, ct);
+            run.Results.Add(fixedResult);
+
+            // زمان خنک شدن
+            await Task.Delay(TimeSpan.FromSeconds(15), ct);
+
+            // سناریو ۲: کنترل آستانه‌ای
+            run.CurrentScenario = "Threshold";
+            _state.TrySetMode("Fallback", out _);
+            var thresholdResult = await RunScenarioAsync(run, "Threshold", baseUrl, ct);
+            run.Results.Add(thresholdResult);
+
+            // زمان خنک شدن
+            await Task.Delay(TimeSpan.FromSeconds(15), ct);
+
+            // سناریو ۳: کنترل تطبیقی
+            run.CurrentScenario = "Adaptive";
+            _state.TrySetMode("Adaptive", out _);
+            var adaptiveResult = await RunScenarioAsync(run, "Adaptive", baseUrl, ct);
+            run.Results.Add(adaptiveResult);
+
+            run.Status = ExperimentStatus.Completed;
+            run.CompletedAt = DateTimeOffset.UtcNow;
+            _logger.LogInformation("Experiment {Id} completed successfully.", run.RunId);
+        }
+        catch (OperationCanceledException)
+        {
+            run.Status = ExperimentStatus.Failed;
+            run.Error = "Experiment cancelled.";
+            run.CompletedAt = DateTimeOffset.UtcNow;
+        }
+        catch (Exception ex)
+        {
+            run.Status = ExperimentStatus.Failed;
+            run.Error = ex.Message;
+            run.CompletedAt = DateTimeOffset.UtcNow;
+            _logger.LogError(ex, "Experiment {Id} failed.", run.RunId);
+        }
+        finally
+        {
+            _state.SweepLock = false;
+            _state.TrySetMode(originalMode.ToString(), out _);
+            _state.SetTargetConcurrency(originalTarget, "experiment: restored", "experiment");
+            run.CurrentScenario = null;
+        }
+    }
+
+    private async Task<ScenarioResult> RunScenarioAsync(ExperimentRun run, string name, string baseUrl, CancellationToken ct)
+    {
+        _logger.LogInformation("Experiment {Id}: running scenario {Name}...", run.RunId, name);
+        long initialChanges = _state.GetStatus().TotalControlChanges;
+
+        var loadReq = new LoadTestRequest
+        {
+            Concurrency = run.Request.Concurrency,
+            RequestsPerUser = run.Request.RequestsPerUser,
+            TimeoutSeconds = run.Request.TimeoutSeconds,
+            EnableScheduling = true,
+            EnableKvCachePolicy = true,
+            EnableChunkedPrefill = false, // برای آزمون منصفانه خاموش است
+            VariantName = $"exp-{name}",
+            Prompts = DefaultPrompts.ToList(),
+            SystemPrompt = run.Request.SystemPrompt
+        };
+
+        var loadRun = await _loadTest.StartAsync(loadReq, baseUrl, ct);
+
+        while (loadRun.Status == LoadTestStatus.Running)
+        {
+            ct.ThrowIfCancellationRequested();
+            await Task.Delay(500, ct);
+        }
+
+        var rawResults = loadRun.Results.OrderBy(r => r.SentAt).ToList();
+        long finalChanges = _state.GetStatus().TotalControlChanges;
+
+        // محاسبه Warmup (حذف ۱۵٪ اول)
+        int warmupCount = (int)(rawResults.Count * run.Request.WarmupFraction);
+        var measured = rawResults.Skip(warmupCount).ToList();
+
+        if (measured.Count == 0) measured = rawResults; // اگر تعداد کم بود، همه را در نظر بگیر
+
+        var cfg = _config.Current;
+        var ttftValues = measured.Where(r => r.Success && r.TtftMs > 0).Select(r => r.TtftMs).OrderBy(v => v).ToArray();
+        var tpotValues = measured.Where(r => r.Success && r.TpotMs > 0).Select(r => r.TpotMs).OrderBy(v => v).ToArray();
+
+        var withinSlo = measured.Count(r => r.Success && r.TtftMs <= cfg.TargetP95TtftMs && r.TpotMs <= cfg.TargetP95TpotMs);
+
+        var startTime = measured.FirstOrDefault()?.SentAt ?? loadRun.StartedAt;
+        var endTime = measured.LastOrDefault()?.CompletedAt ?? DateTimeOffset.UtcNow;
+        var duration = Math.Max(1, (endTime - startTime).TotalSeconds);
+
+        return new ScenarioResult
+        {
+            ScenarioName = name,
+            TotalRequests = rawResults.Count,
+            MeasuredRequests = measured.Count,
+            Successful = measured.Count(r => r.Success),
+            Failed = measured.Count(r => !r.Success),
+            TtftP50 = Percentile(ttftValues, 50),
+            TtftP95 = Percentile(ttftValues, 95),
+            TtftP99 = Percentile(ttftValues, 99),
+            TpotP50 = Percentile(tpotValues, 50),
+            TpotP95 = Percentile(tpotValues, 95),
+            TpotP99 = Percentile(tpotValues, 99),
+            GoodputRps = Math.Round(withinSlo / duration, 3),
+            SloPassRate = measured.Count > 0 ? Math.Round(withinSlo * 100.0 / measured.Count, 1) : 0,
+            ControlChanges = finalChanges - initialChanges
+        };
+    }
+
+    private static double Percentile(double[] sortedValues, int p)
+    {
+        if (sortedValues.Length == 0) return 0;
+        var rank = (p / 100.0) * (sortedValues.Length - 1);
+        var lo = (int)Math.Floor(rank);
+        var hi = (int)Math.Ceiling(rank);
+        if (lo == hi) return Math.Round(sortedValues[lo], 1);
+        return Math.Round(sortedValues[lo] + (sortedValues[hi] - sortedValues[lo]) * (rank - lo), 1);
+    }
+}

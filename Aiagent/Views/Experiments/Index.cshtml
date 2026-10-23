@@ -1,0 +1,276 @@
+﻿@{
+    ViewData["Title"] = "آزمون مقایسه‌ای A/B/C";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8" />
+    <title>آزمون مقایسه‌ای | سامانه هوش مصنوعی</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --bg: #0B2B31;
+            --panel: rgba(255,255,255,.05);
+            --border: rgba(255,255,255,.1);
+            --accent: #26C6DA;
+            --text: #EAFBFF;
+            --muted: #7A959B;
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Vazirmatn', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+        }
+
+        .topbar {
+            background: rgba(255,255,255,.04);
+            border-bottom: 1px solid var(--border);
+            padding: 14px 28px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+            .topbar a {
+                color: #9BE7F0;
+                text-decoration: none;
+                margin-left: 15px;
+                font-size: 13px;
+            }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        .card {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 20px;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            font-size: 12px;
+            color: var(--muted);
+            margin-bottom: 8px;
+        }
+
+        input {
+            width: 100%;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: rgba(0,0,0,.2);
+            color: #fff;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border-radius: 10px;
+            border: 0;
+            background: linear-gradient(135deg, #26C6DA, #00838F);
+            color: #fff;
+            font-family: inherit;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+            .btn:disabled {
+                opacity: .5;
+                cursor: wait;
+            }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+            margin-top: 20px;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: right;
+            border-bottom: 1px solid var(--border);
+        }
+
+        th {
+            color: var(--muted);
+            font-weight: 500;
+            font-size: 12px;
+        }
+
+        .scenario-fixed {
+            color: #FFB020;
+        }
+
+        .scenario-threshold {
+            color: #AB47BC;
+        }
+
+        .scenario-adaptive {
+            color: #66BB6A;
+            font-weight: bold;
+            background: rgba(102,187,106,.05);
+        }
+
+        .chart-box {
+            height: 300px;
+            position: relative;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <h1><i class="fas fa-balance-scale"></i> آزمون مقایسه‌ای A/B/C</h1>
+        <div>
+            <a href="/adaptive"><i class="fas fa-sliders-h"></i> کنترل‌گر</a>
+            <a href="/dashboard"><i class="fas fa-chart-line"></i> داشبورد</a>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="card">
+            <h3>تنظیمات آزمون</h3>
+            <p style="color:var(--muted); font-size:12px; margin-bottom:15px;">
+                این آزمون سه سناریو (Fixed, Threshold, Adaptive) را با بار یکسان اجرا می‌کند. ۱۵٪ اول درخواست‌ها به عنوان Warmup حذف می‌شوند.
+            </p>
+            <div class="form-grid">
+                <div><label>هم‌زمانی (Concurrency)</label><input type="number" id="concurrency" value="6" min="2" /></div>
+                <div><label>درخواست به ازای هر کاربر</label><input type="number" id="perUser" value="10" min="2" /></div>
+                <div><label>Target ثابت (سناریو Fixed)</label><input type="number" id="fixedTarget" value="4" min="1" /></div>
+                <div><label>مدت Warmup (%)</label><input type="number" id="warmup" value="0.15" step="0.05" min="0" max="0.5" /></div>
+            </div>
+            <button class="btn" id="btnStart"><i class="fas fa-play"></i> شروع آزمون علمی</button>
+            <span id="statusMsg" style="margin-right:15px; font-size:13px; color:var(--accent);"></span>
+        </div>
+
+        <div class="card" id="resultsCard" style="display:none;">
+            <h3>نتایج مقایسه‌ای</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>سناریو</th>
+                        <th>TTFT P95 (ms)</th>
+                        <th>TPOT P95 (ms)</th>
+                        <th>Goodput (req/s)</th>
+                        <th>نرخ SLO (%)</th>
+                        <th>تغییرات کنترلی</th>
+                        <th>خطا</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+            <div class="chart-box"><canvas id="compChart"></canvas></div>
+        </div>
+    </div>
+
+    <script>
+        let currentRunId = null;
+        let pollTimer = null;
+        let chart = null;
+
+        document.getElementById('btnStart').addEventListener('click', async () => {
+            const body = {
+                concurrency: parseInt(document.getElementById('concurrency').value),
+                requestsPerUser: parseInt(document.getElementById('perUser').value),
+                fixedTarget: parseInt(document.getElementById('fixedTarget').value),
+                warmupFraction: parseFloat(document.getElementById('warmup').value),
+                timeoutSeconds: 60
+            };
+
+            document.getElementById('btnStart').disabled = true;
+            document.getElementById('resultsCard').style.display = 'none';
+            document.getElementById('statusMsg').innerText = 'در حال اجرا...';
+
+            try {
+                const res = await fetch('/experiments/start', {
+                    method: 'POST', headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(body)
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error);
+                currentRunId = data.runId;
+                startPolling();
+            } catch (e) {
+                alert('خطا: ' + e.message);
+                document.getElementById('btnStart').disabled = false;
+                document.getElementById('statusMsg').innerText = '';
+            }
+        });
+
+        function startPolling() {
+            clearInterval(pollTimer);
+            pollTimer = setInterval(async () => {
+                const res = await fetch('/experiments/status/' + currentRunId);
+                const run = await res.json();
+
+                if (run.status === 'Running') {
+                    document.getElementById('statusMsg').innerText = `در حال اجرای سناریو: ${run.currentScenario}...`;
+                } else if (run.status === 'Completed' || run.status === 'Failed') {
+                    clearInterval(pollTimer);
+                    document.getElementById('btnStart').disabled = false;
+                    document.getElementById('statusMsg').innerText = run.status === 'Completed' ? 'آزمون با موفقیت پایان یافت.' : 'خطا: ' + run.error;
+                    if (run.results.length > 0) renderResults(run.results);
+                }
+            }, 2000);
+        }
+
+        function renderResults(results) {
+            document.getElementById('resultsCard').style.display = 'block';
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = results.map(r => {
+                const cls = r.scenarioName === 'Adaptive' ? 'scenario-adaptive' : (r.scenarioName === 'Fixed' ? 'scenario-fixed' : 'scenario-threshold');
+                return `<tr class="${cls}">
+                    <td><strong>${r.scenarioName}</strong></td>
+                    <td>${r.ttftP95}</td>
+                    <td>${r.tpotP95}</td>
+                    <td>${r.goodputRps}</td>
+                    <td>${r.sloPassRate}</td>
+                    <td>${r.controlChanges}</td>
+                    <td>${r.failed}</td>
+                </tr>`;
+            }).join('');
+
+            // رسم نمودار
+            if (chart) chart.destroy();
+            const ctx = document.getElementById('compChart');
+            chart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: results.map(r => r.scenarioName),
+                    datasets: [
+                        { label: 'Goodput (req/s)', data: results.map(r => r.goodputRps), backgroundColor: '#26C6DA' },
+                        { label: 'TTFT P95 (s)', data: results.map(r => r.ttftP95 / 1000), backgroundColor: '#FFB020' },
+                        { label: 'TPOT P95 (s)', data: results.map(r => r.tpotP95 / 1000), backgroundColor: '#AB47BC' }
+                    ]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { labels: { color: '#EAFBFF' } } },
+                    scales: {
+                        x: { ticks: { color: '#7A959B' } },
+                        y: { ticks: { color: '#7A959B' }, beginAtZero: true }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
