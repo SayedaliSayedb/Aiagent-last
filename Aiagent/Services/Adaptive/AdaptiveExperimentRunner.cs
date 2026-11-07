@@ -1,4 +1,5 @@
-﻿using Aiagent.Services.LoadTesting;
+﻿using Aiagent.Services.Adaptive.models;
+using Aiagent.Services.LoadTesting;
 using System.Collections.Concurrent;
 
 namespace Aiagent.Services.Adaptive;
@@ -79,29 +80,28 @@ public sealed class AdaptiveExperimentRunner
 
         try
         {
-            _state.SweepLock = true; // جلوگیری از دخالت کنترل‌گر در سناریوهای Fixed و Threshold
-
-            // سناریو ۱: خط پایه با تنظیم ثابت
+            // سناریو ۱: خط پایه با تنظیم ثابت (کنترل‌گر قفل می‌شود)
             run.CurrentScenario = "Fixed";
-            _state.TrySetMode("ObserveOnly", out _);
+            _state.SweepLock = true;
+            _state.TrySetMode("Fallback", out _); // Fallback + SweepLock = Target ثابت می‌ماند
             _state.SetTargetConcurrency(run.Request.FixedTarget, "experiment: fixed baseline", "experiment");
             var fixedResult = await RunScenarioAsync(run, "Fixed", baseUrl, ct);
             run.Results.Add(fixedResult);
 
-            // زمان خنک شدن
             await Task.Delay(TimeSpan.FromSeconds(15), ct);
 
-            // سناریو ۲: کنترل آستانه‌ای
+            // سناریو ۲: کنترل آستانه‌ای (کنترل‌گر آزاد است)
             run.CurrentScenario = "Threshold";
+            _state.SweepLock = false;
             _state.TrySetMode("Fallback", out _);
             var thresholdResult = await RunScenarioAsync(run, "Threshold", baseUrl, ct);
             run.Results.Add(thresholdResult);
 
-            // زمان خنک شدن
             await Task.Delay(TimeSpan.FromSeconds(15), ct);
 
-            // سناریو ۳: کنترل تطبیقی
+            // سناریو ۳: کنترل تطبیقی (کنترل‌گر آزاد است)
             run.CurrentScenario = "Adaptive";
+            _state.SweepLock = false;
             _state.TrySetMode("Adaptive", out _);
             var adaptiveResult = await RunScenarioAsync(run, "Adaptive", baseUrl, ct);
             run.Results.Add(adaptiveResult);
@@ -135,6 +135,9 @@ public sealed class AdaptiveExperimentRunner
     private async Task<ScenarioResult> RunScenarioAsync(ExperimentRun run, string name, string baseUrl, CancellationToken ct)
     {
         _logger.LogInformation("Experiment {Id}: running scenario {Name}...", run.RunId, name);
+
+        // چون کنترل‌گر الان آزاد است، Target ممکن است تغییر کند. 
+        // برای شمارش تغییرات، از متریک‌های خود State استفاده می‌کنیم.
         long initialChanges = _state.GetStatus().TotalControlChanges;
 
         var loadReq = new LoadTestRequest
@@ -144,7 +147,7 @@ public sealed class AdaptiveExperimentRunner
             TimeoutSeconds = run.Request.TimeoutSeconds,
             EnableScheduling = true,
             EnableKvCachePolicy = true,
-            EnableChunkedPrefill = false, // برای آزمون منصفانه خاموش است
+            EnableChunkedPrefill = false,
             VariantName = $"exp-{name}",
             Prompts = DefaultPrompts.ToList(),
             SystemPrompt = run.Request.SystemPrompt
@@ -161,11 +164,10 @@ public sealed class AdaptiveExperimentRunner
         var rawResults = loadRun.Results.OrderBy(r => r.SentAt).ToList();
         long finalChanges = _state.GetStatus().TotalControlChanges;
 
-        // محاسبه Warmup (حذف ۱۵٪ اول)
+        // حذف Warmup (۱۵٪ اول)
         int warmupCount = (int)(rawResults.Count * run.Request.WarmupFraction);
         var measured = rawResults.Skip(warmupCount).ToList();
-
-        if (measured.Count == 0) measured = rawResults; // اگر تعداد کم بود، همه را در نظر بگیر
+        if (measured.Count == 0) measured = rawResults;
 
         var cfg = _config.Current;
         var ttftValues = measured.Where(r => r.Success && r.TtftMs > 0).Select(r => r.TtftMs).OrderBy(v => v).ToArray();

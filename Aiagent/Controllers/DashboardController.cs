@@ -20,17 +20,11 @@ public class DashboardController : Controller
     }
 
     public IActionResult Index() => View();
-
-    /// <summary>Snapshot لحظه‌ای برای داشبورد زنده.</summary>
     [HttpGet("/api/dashboard/snapshot")]
     public IActionResult Snapshot() => Ok(_collector.Snapshot());
-
-    /// <summary>آخرین پاسخ‌های تکمیل‌شده، بدون نگهداری محتوای محرمانه‌ی prompt/پاسخ.</summary>
     [HttpGet("/api/dashboard/completions")]
     public IActionResult Completions([FromQuery] int count = 25)
         => Ok(_collector.GetRecentCompletions(Math.Clamp(count, 1, 500)));
-
-    /// <summary>گزارش دانلودی JSON یا CSV از snapshot و حداکثر ۵۰۰ پاسخ اخیر.</summary>
     [HttpGet("/api/dashboard/export")]
     public IActionResult Export([FromQuery] string format = "csv", [FromQuery] int count = 500)
     {
@@ -78,8 +72,6 @@ public class DashboardController : Controller
             }.Concat(Enumerable.Repeat(string.Empty, 19));
             csv.AppendLine(string.Join(",", fields));
         }
-
-        // BOM باعث شناسایی درست UTF-8 توسط Excel می‌شود.
         var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv.ToString())).ToArray();
         return File(bytes, "text/csv; charset=utf-8", $"llm-dashboard-{stamp}.csv");
     }
@@ -95,8 +87,6 @@ public class DashboardController : Controller
 
     private static string Csv(string value)
         => "\"" + value.Replace("\"", "\"\"") + "\"";
-
-    /// <summary>پایه‌ی endpoint داده‌های تاریخی؛ خواندن Parquet هنوز جداگانه باید پیاده‌سازی شود.</summary>
     [HttpGet("/api/dashboard/history")]
     public async Task<IActionResult> History([FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to)
     {

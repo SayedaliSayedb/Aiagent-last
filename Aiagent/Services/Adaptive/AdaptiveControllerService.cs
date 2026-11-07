@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Options;
+﻿using Aiagent.Services.Adaptive.models;
+using Microsoft.Extensions.Options;
 
 namespace Aiagent.Services.Adaptive;
 

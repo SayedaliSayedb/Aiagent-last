@@ -78,6 +78,7 @@
             border: 1px solid var(--border);
             background: rgba(0,0,0,.2);
             color: #fff;
+            font-family: inherit;
         }
 
         .btn {
@@ -115,24 +116,62 @@
             font-size: 12px;
         }
 
-        .scenario-fixed {
-            color: #FFB020;
+        td.num {
+            direction: ltr;
+            text-align: left;
+            font-variant-numeric: tabular-nums;
         }
 
-        .scenario-threshold {
-            color: #AB47BC;
-        }
-
+        .scenario-fixed { color: #FFB020; }
+        .scenario-threshold { color: #AB47BC; }
         .scenario-adaptive {
             color: #66BB6A;
             font-weight: bold;
-            background: rgba(102,187,106,.05);
+            background: rgba(102,187,106,.08);
         }
 
         .chart-box {
-            height: 300px;
+            height: 320px;
             position: relative;
             margin-top: 20px;
+        }
+
+        .live-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            border: 1px solid var(--border);
+            color: var(--muted);
+        }
+
+        .live-badge .dot {
+            width: 7px; height: 7px; border-radius: 50%;
+            background: #66BB6A;
+            animation: pulse 2s infinite;
+        }
+
+        @@keyframes pulse { 50% { opacity: .4; } }
+
+        .status-msg {
+            margin-right: 15px;
+            font-size: 13px;
+            color: var(--accent);
+        }
+
+        .status-msg.error { color: #E53935; }
+        .status-msg.ok { color: #66BB6A; }
+
+        .error-box {
+            background: rgba(229,57,53,.1);
+            border: 1px solid rgba(229,57,53,.3);
+            border-radius: 8px;
+            padding: 12px;
+            margin-top: 12px;
+            font-size: 13px;
+            color: #FFCDD2;
         }
     </style>
 </head>
@@ -142,6 +181,7 @@
         <div>
             <a href="/adaptive"><i class="fas fa-sliders-h"></i> کنترل‌گر</a>
             <a href="/dashboard"><i class="fas fa-chart-line"></i> داشبورد</a>
+            <a href="/experiments/recent" id="recentLink"><i class="fas fa-clock-rotate-left"></i> اجراهای اخیر</a>
         </div>
     </div>
 
@@ -149,24 +189,51 @@
         <div class="card">
             <h3>تنظیمات آزمون</h3>
             <p style="color:var(--muted); font-size:12px; margin-bottom:15px;">
-                این آزمون سه سناریو (Fixed, Threshold, Adaptive) را با بار یکسان اجرا می‌کند. ۱۵٪ اول درخواست‌ها به عنوان Warmup حذف می‌شوند.
+                این آزمون سه سناریو (Fixed, Threshold, Adaptive) را با بار یکسان اجرا می‌کند.
+                درصد Warmup از ابتدای هر سناریو حذف می‌شود تا اثر گرم شدن سیستم بر نتایج نهایی از بین برود.
             </p>
             <div class="form-grid">
-                <div><label>هم‌زمانی (Concurrency)</label><input type="number" id="concurrency" value="6" min="2" /></div>
-                <div><label>درخواست به ازای هر کاربر</label><input type="number" id="perUser" value="10" min="2" /></div>
-                <div><label>Target ثابت (سناریو Fixed)</label><input type="number" id="fixedTarget" value="4" min="1" /></div>
-                <div><label>مدت Warmup (%)</label><input type="number" id="warmup" value="0.15" step="0.05" min="0" max="0.5" /></div>
+                <div>
+                    <label>هم‌زمانی (Concurrency)</label>
+                    <input type="number" id="concurrency" value="3" min="2" max="10" />
+                </div>
+                <div>
+                    <label>درخواست به ازای هر کاربر</label>
+                    <input type="number" id="perUser" value="5" min="2" max="50" />
+                </div>
+                <div>
+                    <label>Target ثابت (سناریو Fixed)</label>
+                    <input type="number" id="fixedTarget" value="3" min="1" max="8" />
+                </div>
+                <div>
+                    <label>مدت Warmup (%)</label>
+                    <input type="number" id="warmup" value="0.20" step="0.05" min="0" max="0.5" />
+                </div>
             </div>
             <button class="btn" id="btnStart"><i class="fas fa-play"></i> شروع آزمون علمی</button>
-            <span id="statusMsg" style="margin-right:15px; font-size:13px; color:var(--accent);"></span>
+            <span id="statusMsg" class="status-msg"></span>
+            <div id="errorBox" class="error-box" style="display:none;"></div>
+        </div>
+
+        <div class="card" id="progressCard" style="display:none;">
+            <h3><i class="fas fa-hourglass-half"></i> پیشرفت آزمون</h3>
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:13px;">
+                <span id="progressLabel">در حال آماده‌سازی...</span>
+                <span class="live-badge"><span class="dot"></span><span id="liveLabel">در حال اجرا</span></span>
+            </div>
+            <div style="height:10px; background:rgba(0,0,0,.3); border-radius:5px; overflow:hidden;">
+                <div id="progressBar" style="height:100%; width:0%; background:linear-gradient(90deg,#26C6DA,#00838F); transition: width .4s;"></div>
+            </div>
+            <div id="scenarioList" style="margin-top:14px; display:flex; gap:8px; flex-wrap:wrap;"></div>
         </div>
 
         <div class="card" id="resultsCard" style="display:none;">
-            <h3>نتایج مقایسه‌ای</h3>
+            <h3><i class="fas fa-table"></i> نتایج مقایسه‌ای</h3>
             <table>
                 <thead>
                     <tr>
                         <th>سناریو</th>
+                        <th>نمونه‌ها</th>
                         <th>TTFT P95 (ms)</th>
                         <th>TPOT P95 (ms)</th>
                         <th>Goodput (req/s)</th>
@@ -182,9 +249,14 @@
     </div>
 
     <script>
+        "use strict";
+
         let currentRunId = null;
         let pollTimer = null;
         let chart = null;
+        let pollStartTime = null;
+
+        const MAX_POLL_MINUTES = 30;
 
         document.getElementById('btnStart').addEventListener('click', async () => {
             const body = {
@@ -197,58 +269,144 @@
 
             document.getElementById('btnStart').disabled = true;
             document.getElementById('resultsCard').style.display = 'none';
-            document.getElementById('statusMsg').innerText = 'در حال اجرا...';
+            document.getElementById('progressCard').style.display = 'none';
+            document.getElementById('errorBox').style.display = 'none';
+            setStatus('در حال آماده‌سازی...', '');
 
             try {
                 const res = await fetch('/experiments/start', {
-                    method: 'POST', headers: {'Content-Type': 'application/json'},
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(body)
                 });
                 const data = await res.json();
-                if (!res.ok) throw new Error(data.error);
+                if (!res.ok) throw new Error(data.error || 'HTTP ' + res.status);
+
                 currentRunId = data.runId;
+                pollStartTime = Date.now();
+                document.getElementById('progressCard').style.display = 'block';
                 startPolling();
             } catch (e) {
-                alert('خطا: ' + e.message);
+                setStatus('خطا: ' + e.message, 'error');
                 document.getElementById('btnStart').disabled = false;
-                document.getElementById('statusMsg').innerText = '';
             }
         });
+
+        function setStatus(text, kind) {
+            const el = document.getElementById('statusMsg');
+            el.textContent = text;
+            el.className = 'status-msg' + (kind ? ' ' + kind : '');
+        }
+
+        function showError(msg) {
+            const box = document.getElementById('errorBox');
+            box.textContent = msg;
+            box.style.display = 'block';
+        }
+
+        // ⬅️ پشتیبانی از هر دو حالت (enum عددی یا رشته‌ای)
+        function normalizeStatus(s) {
+            if (typeof s === 'number') {
+                return ['Idle', 'Running', 'Completed', 'Failed'][s] || 'Idle';
+            }
+            return String(s || 'Idle');
+        }
 
         function startPolling() {
             clearInterval(pollTimer);
             pollTimer = setInterval(async () => {
-                const res = await fetch('/experiments/status/' + currentRunId);
-                const run = await res.json();
-
-                if (run.status === 'Running') {
-                    document.getElementById('statusMsg').innerText = `در حال اجرای سناریو: ${run.currentScenario}...`;
-                } else if (run.status === 'Completed' || run.status === 'Failed') {
+                if (Date.now() - pollStartTime > MAX_POLL_MINUTES * 60 * 1000) {
                     clearInterval(pollTimer);
+                    setStatus(`آزمون پس از ${MAX_POLL_MINUTES} دقیقه متوقف شد.`, 'error');
                     document.getElementById('btnStart').disabled = false;
-                    document.getElementById('statusMsg').innerText = run.status === 'Completed' ? 'آزمون با موفقیت پایان یافت.' : 'خطا: ' + run.error;
-                    if (run.results.length > 0) renderResults(run.results);
+                    return;
+                }
+
+                try {
+                    const res = await fetch('/experiments/status/' + currentRunId, { cache: 'no-store' });
+                    if (!res.ok) {
+                        if (res.status === 404) {
+                            clearInterval(pollTimer);
+                            setStatus('اجرای آزمون پیدا نشد.', 'error');
+                            document.getElementById('btnStart').disabled = false;
+                        }
+                        return;
+                    }
+                    const run = await res.json();
+                    const status = normalizeStatus(run.status);
+
+                    updateProgress(run, status);
+
+                    if (status === 'Completed' || status === 'Failed') {
+                        clearInterval(pollTimer);
+                        document.getElementById('btnStart').disabled = false;
+                        document.getElementById('liveLabel').textContent = status === 'Completed' ? 'پایان موفق' : 'خطا';
+
+                        if (status === 'Completed') {
+                            setStatus('آزمون با موفقیت پایان یافت.', 'ok');
+                        } else {
+                            setStatus('خطا: ' + (run.error || 'ناشناخته'), 'error');
+                            showError(run.error || 'خطای نامشخص');
+                        }
+
+                        if (run.results && run.results.length > 0) {
+                            renderResults(run.results);
+                        } else {
+                            setStatus(setStatus + ' (بدون نتیجه)', 'error');
+                        }
+                    }
+                } catch (e) {
+                    console.error('Polling error:', e);
                 }
             }, 2000);
         }
 
+        function updateProgress(run, status) {
+            const scenarios = ['Fixed', 'Threshold', 'Adaptive'];
+            const done = (run.results || []).length;
+
+            const label = document.getElementById('progressLabel');
+            if (status === 'Running') {
+                label.textContent = `در حال اجرای سناریو: ${run.currentScenario || '...'} (${done}/3 انجام شد)`;
+            } else {
+                label.textContent = `وضعیت: ${status} · ${done}/3 سناریو`;
+            }
+
+            const pct = (done / 3) * 100;
+            document.getElementById('progressBar').style.width = pct + '%';
+
+            const list = document.getElementById('scenarioList');
+            list.innerHTML = scenarios.map(s => {
+                const isDone = (run.results || []).some(r => r.scenarioName === s);
+                const isCurrent = run.currentScenario === s && status === 'Running';
+                const color = isDone ? '#66BB6A' : (isCurrent ? '#FFB020' : '#7A959B');
+                const icon = isDone ? 'fa-check-circle' : (isCurrent ? 'fa-spinner fa-spin' : 'fa-circle');
+                return `<span style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.2);color:${color};font-size:12px;">
+                    <i class="fas ${icon}"></i> ${s}
+                </span>`;
+            }).join('');
+        }
+
         function renderResults(results) {
             document.getElementById('resultsCard').style.display = 'block';
+
             const tbody = document.getElementById('tableBody');
             tbody.innerHTML = results.map(r => {
-                const cls = r.scenarioName === 'Adaptive' ? 'scenario-adaptive' : (r.scenarioName === 'Fixed' ? 'scenario-fixed' : 'scenario-threshold');
+                const cls = r.scenarioName === 'Adaptive'
+                    ? 'scenario-adaptive'
+                    : (r.scenarioName === 'Fixed' ? 'scenario-fixed' : 'scenario-threshold');
                 return `<tr class="${cls}">
                     <td><strong>${r.scenarioName}</strong></td>
-                    <td>${r.ttftP95}</td>
-                    <td>${r.tpotP95}</td>
-                    <td>${r.goodputRps}</td>
-                    <td>${r.sloPassRate}</td>
-                    <td>${r.controlChanges}</td>
-                    <td>${r.failed}</td>
+                    <td class="num">${r.measuredRequests} / ${r.totalRequests}</td>
+                    <td class="num">${fmt(r.ttftP95)}</td>
+                    <td class="num">${fmt(r.tpotP95)}</td>
+                    <td class="num">${fmt(r.goodputRps, 3)}</td>
+                    <td class="num">${fmt(r.sloPassRate)}</td>
+                    <td class="num">${r.controlChanges}</td>
+                    <td class="num">${r.failed}</td>
                 </tr>`;
             }).join('');
 
-            // رسم نمودار
             if (chart) chart.destroy();
             const ctx = document.getElementById('compChart');
             chart = new Chart(ctx, {
@@ -256,20 +414,55 @@
                 data: {
                     labels: results.map(r => r.scenarioName),
                     datasets: [
-                        { label: 'Goodput (req/s)', data: results.map(r => r.goodputRps), backgroundColor: '#26C6DA' },
-                        { label: 'TTFT P95 (s)', data: results.map(r => r.ttftP95 / 1000), backgroundColor: '#FFB020' },
-                        { label: 'TPOT P95 (s)', data: results.map(r => r.tpotP95 / 1000), backgroundColor: '#AB47BC' }
+                        {
+                            label: 'Goodput (req/s)',
+                            data: results.map(r => r.goodputRps),
+                            backgroundColor: '#26C6DA',
+                            yAxisID: 'y'
+                        },
+                        {
+                            label: 'TTFT P95 (s)',
+                            data: results.map(r => r.ttftP95 / 1000),
+                            backgroundColor: '#FFB020',
+                            yAxisID: 'y2'
+                        },
+                        {
+                            label: 'TPOT P95 (s)',
+                            data: results.map(r => r.tpotP95 / 1000),
+                            backgroundColor: '#AB47BC',
+                            yAxisID: 'y2'
+                        }
                     ]
                 },
                 options: {
-                    responsive: true, maintainAspectRatio: false,
-                    plugins: { legend: { labels: { color: '#EAFBFF' } } },
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { labels: { color: '#EAFBFF', font: { family: 'Vazirmatn' } } }
+                    },
                     scales: {
                         x: { ticks: { color: '#7A959B' } },
-                        y: { ticks: { color: '#7A959B' }, beginAtZero: true }
+                        y: {
+                            position: 'left',
+                            ticks: { color: '#7A959B' },
+                            beginAtZero: true,
+                            title: { display: true, text: 'Goodput (req/s)', color: '#7A959B' }
+                        },
+                        y2: {
+                            position: 'right',
+                            ticks: { color: '#7A959B' },
+                            beginAtZero: true,
+                            grid: { drawOnChartArea: false },
+                            title: { display: true, text: 'Latency (s)', color: '#7A959B' }
+                        }
                     }
                 }
             });
+        }
+
+        function fmt(v, d = 1) {
+            if (v == null || !isFinite(Number(v))) return '—';
+            return new Intl.NumberFormat('en-US', { maximumFractionDigits: d }).format(Number(v));
         }
     </script>
 </body>

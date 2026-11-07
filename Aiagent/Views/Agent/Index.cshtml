@@ -1,0 +1,800 @@
+﻿@{
+    ViewData["Title"] = "دستیار کدنویسی (Agent)";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>دستیار فایل‌سیستم | سامانه هوش مصنوعی</title>
+
+    <link href="~/fonts/fontiran.css" rel="stylesheet" />
+    <link href="~/lib/font-awesome/css/all.min.css" rel="stylesheet" />
+
+    <style>
+        :root {
+            --bg-app: #f1f5f9;
+            --bg-panel: #ffffff;
+            --bg-sidebar: #f8fafc;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --danger: #ef4444;
+            --success: #10b981;
+            --user-msg: #eff6ff;
+            --bot-msg: #f8fafc;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: 'KalamehWeb', sans-serif;
+            background-color: var(--bg-app);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Header */
+        .app-header {
+            background: var(--bg-panel);
+            border-bottom: 1px solid var(--border);
+            height: 60px;
+            display: flex;
+            align-items: center;
+            padding: 0 24px;
+            justify-content: space-between;
+            z-index: 10;
+        }
+
+            .app-header h1 {
+                margin: 0;
+                font-size: 18px;
+                font-weight: 700;
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                color: #0f172a;
+            }
+
+        .btn-back {
+            text-decoration: none;
+            color: var(--text-muted);
+            font-size: 14px;
+            font-weight: 600;
+            padding: 8px 16px;
+            border-radius: 8px;
+            background: var(--bg-sidebar);
+            border: 1px solid var(--border);
+            transition: 0.2s;
+        }
+
+            .btn-back:hover {
+                background: #e2e8f0;
+                color: #0f172a;
+            }
+
+        .app-body {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 340px;
+            background: var(--bg-sidebar);
+            border-left: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .sidebar-header {
+            padding: 16px;
+            border-bottom: 1px solid var(--border);
+            background: var(--bg-panel);
+        }
+
+            .sidebar-header h2 {
+                margin: 0 0 12px 0;
+                font-size: 13px;
+                color: var(--text-muted);
+                text-transform: uppercase;
+                letter-spacing: 0.5px;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+
+        .path-input-group {
+            display: flex;
+            gap: 8px;
+        }
+
+            .path-input-group input {
+                flex: 1;
+                padding: 8px 12px;
+                border-radius: 6px;
+                border: 1px solid var(--border);
+                font-family: inherit;
+                font-size: 12px;
+                direction: ltr;
+                text-align: left;
+                outline: none;
+                transition: 0.2s;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                overflow: hidden;
+            }
+
+                .path-input-group input:focus {
+                    border-color: var(--accent);
+                    box-shadow: 0 0 0 3px rgba(59,130,246,0.1);
+                }
+
+            .path-input-group button {
+                padding: 8px 12px;
+                border-radius: 6px;
+                border: none;
+                background: var(--accent);
+                color: #fff;
+                cursor: pointer;
+                transition: 0.2s;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+
+                .path-input-group button:hover {
+                    background: var(--accent-hover);
+                }
+
+        .validation-badge {
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-top: 8px;
+            display: none;
+        }
+
+            .validation-badge.ok {
+                display: block;
+                background: #dcfce7;
+                color: #166534;
+            }
+
+            .validation-badge.err {
+                display: block;
+                background: #fee2e2;
+                color: #991b1b;
+            }
+
+        .tree-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px 0;
+        }
+
+            .tree-container::-webkit-scrollbar {
+                width: 8px;
+            }
+
+            .tree-container::-webkit-scrollbar-thumb {
+                background: #cbd5e1;
+                border-radius: 4px;
+            }
+
+        /* Tree Items */
+        .tree-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 12px;
+            font-size: 13px;
+            color: #334155;
+            cursor: pointer;
+            user-select: none;
+            transition: background 0.15s;
+            direction: ltr;
+            text-align: left;
+        }
+
+            .tree-item:hover {
+                background: #e2e8f0;
+            }
+
+            .tree-item i {
+                font-size: 13px;
+                width: 14px;
+                text-align: center;
+                flex-shrink: 0;
+            }
+
+            .tree-item span.name {
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                flex: 1;
+            }
+
+            .tree-item .caret {
+                font-size: 10px;
+                width: 12px;
+                color: #94a3b8;
+                flex-shrink: 0;
+            }
+
+        .tree-folder {
+            color: #f59e0b;
+        }
+
+        .tree-file {
+            color: #94a3b8;
+        }
+
+        .tree-file-cs {
+            color: #8b5cf6;
+        }
+
+        .tree-file-json {
+            color: #eab308;
+        }
+
+        .tree-file-html {
+            color: #ef4444;
+        }
+
+        .tree-file-js {
+            color: #f97316;
+        }
+
+        .tree-children {
+            display: block;
+        }
+
+        /* Chat Area */
+        .chat-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: var(--bg-panel);
+            position: relative;
+        }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            scroll-behavior: smooth;
+        }
+
+            .chat-messages::-webkit-scrollbar {
+                width: 8px;
+            }
+
+            .chat-messages::-webkit-scrollbar-thumb {
+                background: #cbd5e1;
+                border-radius: 4px;
+            }
+
+        .msg-wrapper {
+            display: flex;
+            flex-direction: column;
+            max-width: 85%;
+            animation: fadeIn 0.3s ease;
+        }
+
+            .msg-wrapper.user {
+                align-self: flex-end;
+                align-items: flex-end;
+            }
+
+            .msg-wrapper.bot {
+                align-self: flex-start;
+                align-items: flex-start;
+            }
+
+        .msg-bubble {
+            padding: 14px 20px;
+            border-radius: 16px;
+            font-size: 14px;
+            line-height: 1.8;
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+
+        .msg-wrapper.user .msg-bubble {
+            background: var(--user-msg);
+            color: #1e3a8a;
+            border-bottom-right-radius: 4px;
+            border: 1px solid #bfdbfe;
+        }
+
+        .msg-wrapper.bot .msg-bubble {
+            background: var(--bot-msg);
+            color: #0f172a;
+            border-bottom-left-radius: 4px;
+            border: 1px solid var(--border);
+            direction: ltr;
+            text-align: left;
+        }
+
+        .msg-bubble code {
+            background: #e2e8f0;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 13px;
+            color: #b91c1c;
+        }
+
+        .msg-bubble details {
+            margin: 6px 0;
+            font-size: 11px;
+            color: #64748b;
+            direction: ltr;
+            text-align: left;
+        }
+
+            .msg-bubble details pre {
+                background: #f1f5f9;
+                padding: 8px;
+                border-radius: 4px;
+                direction: ltr;
+                text-align: left;
+                max-height: 200px;
+                overflow: auto;
+            }
+
+        .chat-input-area {
+            padding: 20px 24px;
+            background: var(--bg-panel);
+            border-top: 1px solid var(--border);
+        }
+
+        .input-wrapper {
+            display: flex;
+            background: var(--bg-sidebar);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 8px 12px;
+            transition: 0.2s;
+        }
+
+            .input-wrapper:focus-within {
+                border-color: var(--accent);
+                box-shadow: 0 0 0 3px rgba(59,130,246,0.1);
+            }
+
+            .input-wrapper textarea {
+                flex: 1;
+                border: none;
+                background: transparent;
+                resize: none;
+                font-family: inherit;
+                font-size: 14px;
+                padding: 8px 0;
+                outline: none;
+                height: 52px;
+                max-height: 150px;
+                color: var(--text-main);
+                scrollbar-width: none;
+            }
+
+                .input-wrapper textarea::-webkit-scrollbar {
+                    display: none;
+                }
+
+        @@keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: none;
+            }
+        }
+
+        .typing-indicator {
+            display: flex;
+            gap: 4px;
+            padding: 8px 12px;
+            align-items: center;
+        }
+
+            .typing-indicator span {
+                width: 6px;
+                height: 6px;
+                background: #94a3b8;
+                border-radius: 50%;
+                animation: bounce 1.4s infinite ease-in-out both;
+            }
+
+                .typing-indicator span:nth-child(1) {
+                    animation-delay: -0.32s;
+                }
+
+                .typing-indicator span:nth-child(2) {
+                    animation-delay: -0.16s;
+                }
+        @@keyframes bounce {
+            0%, 80%, 100% {
+                transform: scale(0);
+            }
+
+            40% {
+                transform: scale(1);
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header class="app-header">
+        <h1><i class="fas fa-robot" style="color: var(--accent);"></i> دستیار برنامه‌نویسی (Agent)</h1>
+        <a href="/Dashboard" class="btn-back"><i class="fas fa-arrow-right"></i> بازگشت</a>
+    </header>
+
+    <div class="app-body">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2><i class="fas fa-folder-tree"></i> ساختار پروژه</h2>
+                <div class="path-input-group">
+                    <input type="text" id="basePath" placeholder="C:\Projects\MyApp" value="" />
+                    <button onclick="loadTree()" title="بارگذاری"><i class="fas fa-sync-alt"></i></button>
+                    <button onclick="pickFolder()" title="انتخاب پوشه"><i class="fas fa-folder-open"></i></button>
+                </div>
+                <div id="pathValidation" class="validation-badge"></div>
+            </div>
+            <div class="tree-container" id="treeContainer">
+                <div style="padding: 16px; text-align: center; color: var(--text-muted); font-size: 13px;">
+                    مسیر پروژه را وارد کنید یا از دکمه انتخاب پوشه استفاده کنید.
+                </div>
+            </div>
+        </aside>
+
+        <main class="chat-container">
+            <div class="chat-messages" id="messages">
+                <div class="msg-wrapper bot">
+                    <div class="msg-bubble">
+                        سلام! من دستیار شما هستم. مسیر پروژه را در سمت راست وارد کنید تا ساختار آن را ببینم. سپس می‌توانید از من بخواهید فایل‌ها را بخوانم، تغییر دهم یا دستورات CMD اجرا کنم.
+                    </div>
+                </div>
+            </div>
+
+            <div class="chat-input-area">
+                <div class="input-wrapper">
+                    <textarea id="userInput" placeholder="پیام خود را بنویسید... (برای ارسال Enter بزنید)" rows="1"></textarea>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="~/lib/microsoft/signalr/dist/browser/signalr.js"></script>
+    <script>
+        // ==========================================
+        // SignalR Connection
+        // ==========================================
+        const conn = new signalR.HubConnectionBuilder()
+            .withUrl("/chatHub")
+            .withAutomaticReconnect()
+            .build();
+
+        const messagesContainer = document.getElementById('messages');
+        const userInput = document.getElementById('userInput');
+        const treeContainer = document.getElementById('treeContainer');
+
+        let currentBotBubble = null;
+        let isStreaming = false;
+        let typingEl = null;
+        let isSending = false;
+
+        // ==========================================
+        // SignalR Events
+        // ==========================================
+        conn.on("ReceiveBotChunk", (token) => {
+            hideTyping();
+            if (!isStreaming) {
+                isStreaming = true;
+                const wrapper = document.createElement('div');
+                wrapper.className = 'msg-wrapper bot';
+                currentBotBubble = document.createElement('div');
+                currentBotBubble.className = 'msg-bubble';
+                wrapper.appendChild(currentBotBubble);
+                messagesContainer.appendChild(wrapper);
+            }
+
+            // تبدیل تگ‌های code از escape شده به HTML امن
+            let formatted = escapeHtml(token)
+                .replace(/&lt;code&gt;(.*?)&lt;\/code&gt;/g, '<code dir="ltr">$1</code>')
+                .replace(/&lt;br&gt;/g, '<br>')
+                .replace(/&lt;details&gt;/g, '<details>')
+                .replace(/&lt;\/details&gt;/g, '</details>')
+                .replace(/&lt;summary&gt;/g, '<summary>')
+                .replace(/&lt;\/summary&gt;/g, '</summary>')
+                .replace(/&lt;pre&gt;/g, '<pre>')
+                .replace(/&lt;\/pre&gt;/g, '</pre>');
+
+            currentBotBubble.innerHTML += formatted;
+            scrollToBottom();
+        });
+
+        conn.on("StreamComplete", () => {
+            isStreaming = false;
+            currentBotBubble = null;
+            hideTyping();
+            isSending = false;
+            userInput.focus();
+            // رفرش خودکار درخت بعد از پاسخ
+            loadTree();
+        });
+
+        conn.on("ReceiveError", (msg) => {
+            hideTyping();
+            isSending = false;
+            const wrapper = document.createElement('div');
+            wrapper.className = 'msg-wrapper bot';
+            wrapper.innerHTML = `<div class="msg-bubble" style="background:#fee2e2;color:#991b1b;border-color:#fecaca;">❌ ${escapeHtml(msg)}</div>`;
+            messagesContainer.appendChild(wrapper);
+            scrollToBottom();
+        });
+
+        conn.start()
+            .then(() => console.log("SignalR connected"))
+            .catch(err => console.error("SignalR Error: ", err));
+
+        // ==========================================
+        // UI Helpers
+        // ==========================================
+        function scrollToBottom() {
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        function escapeHtml(unsafe) {
+            return String(unsafe ?? '')
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function showTyping() {
+            if (typingEl) return;
+            typingEl = document.createElement('div');
+            typingEl.className = 'msg-wrapper bot';
+            typingEl.innerHTML = `
+                <div class="msg-bubble" style="padding: 0; background: transparent; border: none; box-shadow: none;">
+                    <div class="typing-indicator" style="background: var(--bot-msg); border: 1px solid var(--border); border-radius: 16px; padding: 12px 16px; width: fit-content;">
+                        <span></span><span></span><span></span>
+                    </div>
+                </div>`;
+            messagesContainer.appendChild(typingEl);
+            scrollToBottom();
+        }
+
+        function hideTyping() {
+            if (typingEl) { typingEl.remove(); typingEl = null; }
+        }
+
+        // ==========================================
+        // Folder Picker
+        // ==========================================
+        async function pickFolder() {
+            try {
+                const res = await fetch('/agent/pick-folder');
+                if (res.ok) {
+                    const data = await res.json();
+                    document.getElementById('basePath').value = data.path;
+                    await validatePath();
+                    loadTree();
+                } else {
+                    console.warn("Folder picking cancelled.");
+                }
+            } catch (e) {
+                console.error("pickFolder error:", e);
+                alert('خطا در باز کردن پنجره انتخاب پوشه');
+            }
+        }
+
+        // ==========================================
+        // Path Validation
+        // ==========================================
+        async function validatePath() {
+            const path = document.getElementById('basePath').value.trim();
+            const badge = document.getElementById('pathValidation');
+            if (!path) {
+                badge.className = 'validation-badge';
+                badge.textContent = '';
+                return false;
+            }
+
+            try {
+                const res = await fetch(`/agent/validate?path=${encodeURIComponent(path)}`);
+                const data = await res.json();
+                if (data.ok) {
+                    badge.className = 'validation-badge ok';
+                    badge.textContent = '✅ مسیر معتبر است';
+                    return true;
+                } else {
+                    badge.className = 'validation-badge err';
+                    badge.textContent = '❌ ' + (data.error || 'مسیر نامعتبر');
+                    return false;
+                }
+            } catch (e) {
+                badge.className = 'validation-badge err';
+                badge.textContent = '❌ خطای شبکه در بررسی مسیر';
+                return false;
+            }
+        }
+
+        // ==========================================
+        // File Tree Loading (فقط یک تعریف)
+        // ==========================================
+        async function loadTree() {
+            const path = document.getElementById('basePath').value.trim();
+            if (!path) return;
+
+            const valid = await validatePath();
+            if (!valid) {
+                treeContainer.innerHTML = '<div style="padding:16px;color:#991b1b;font-size:12px;text-align:center;">مسیر معتبر نیست</div>';
+                return;
+            }
+
+            treeContainer.innerHTML = '<div style="text-align:center;padding:20px;color:var(--text-muted)"><i class="fas fa-spinner fa-spin"></i> در حال خواندن...</div>';
+
+            try {
+                const res = await fetch(`/agent/tree?path=${encodeURIComponent(path)}`);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+
+                if (data.error) {
+                    treeContainer.innerHTML = `<div style="padding:16px;color:#991b1b;font-size:12px;">${escapeHtml(data.error)}</div>`;
+                    return;
+                }
+
+                treeContainer.innerHTML = '';
+                renderTreeNode(data, treeContainer, 0);
+            } catch (e) {
+                treeContainer.innerHTML = `<div style="padding:16px;color:#991b1b;font-size:12px;">خطا: ${escapeHtml(e.message)}</div>`;
+            }
+        }
+
+        // ==========================================
+        // File Tree Rendering (فقط یک تعریف)
+        // ==========================================
+        function renderTreeNode(node, parent, depth) {
+            const el = document.createElement('div');
+            el.className = 'tree-item';
+            el.style.paddingRight = `${depth * 14 + 12}px`;
+
+            if (node.isDirectory) {
+                const hasChildren = node.children && node.children.length > 0;
+                const caretClass = hasChildren ? 'fas fa-caret-left caret' : 'caret';
+
+                el.innerHTML = `<i class="${caretClass}"></i><i class="fas fa-folder tree-folder"></i><span class="name" title="${escapeHtml(node.name)}">${escapeHtml(node.name)}</span>`;
+
+                const childContainer = document.createElement('div');
+                childContainer.className = 'tree-children';
+                // پوشه‌ها به صورت پیش‌فرض بسته هستند
+                childContainer.style.display = 'none';
+
+                el.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (!hasChildren) return;
+                    const caret = el.querySelector('.caret');
+                    if (childContainer.style.display === 'none') {
+                        childContainer.style.display = 'block';
+                        if (caret) { caret.classList.remove('fa-caret-left'); caret.classList.add('fa-caret-down'); }
+                    } else {
+                        childContainer.style.display = 'none';
+                        if (caret) { caret.classList.remove('fa-caret-down'); caret.classList.add('fa-caret-left'); }
+                    }
+                });
+
+                if (hasChildren) {
+                    node.children.forEach(c => renderTreeNode(c, childContainer, depth + 1));
+                }
+
+                parent.appendChild(el);
+                if (hasChildren) parent.appendChild(childContainer);
+            } else {
+                let iconClass = 'fa-file tree-file';
+                const name = node.name.toLowerCase();
+                if (name.endsWith('.cs')) iconClass = 'fa-file-code tree-file-cs';
+                else if (name.endsWith('.json') || name.endsWith('.xml') || name.endsWith('.config')) iconClass = 'fa-file-code tree-file-json';
+                else if (name.endsWith('.html') || name.endsWith('.cshtml') || name.endsWith('.css') || name.endsWith('.scss')) iconClass = 'fa-file-code tree-file-html';
+                else if (name.endsWith('.js') || name.endsWith('.ts') || name.endsWith('.jsx') || name.endsWith('.tsx')) iconClass = 'fa-file-code tree-file-js';
+
+                el.innerHTML = `<span style="width:12px;display:inline-block;"></span><i class="fas ${iconClass}"></i><span class="name" title="${escapeHtml(node.name)}">${escapeHtml(node.name)}</span>`;
+                parent.appendChild(el);
+            }
+        }
+
+        // ==========================================
+        // Sending Messages (فقط یک تعریف)
+        // ==========================================
+        async function sendMessage() {
+            if (isSending) return;
+
+            const text = userInput.value.trim();
+            const path = document.getElementById('basePath').value.trim();
+
+            if (!text) return;
+            if (!path) {
+                alert('ابتدا مسیر پروژه را در سمت راست وارد کنید');
+                return;
+            }
+
+            // بررسی مسیر قبل از ارسال
+            const valid = await validatePath();
+            if (!valid) {
+                alert('مسیر پروژه معتبر نیست. لطفاً مسیر را اصلاح کنید یا از دکمه انتخاب پوشه استفاده کنید.');
+                return;
+            }
+
+            // نمایش پیام کاربر
+            const userWrapper = document.createElement('div');
+            userWrapper.className = 'msg-wrapper user';
+            userWrapper.innerHTML = `<div class="msg-bubble">${escapeHtml(text)}</div>`;
+            messagesContainer.appendChild(userWrapper);
+
+            userInput.value = '';
+            userInput.style.height = '52px';
+            scrollToBottom();
+            showTyping();
+
+            isSending = true;
+
+            try {
+                await conn.invoke("SendAgentMessage", path, text);
+            } catch (e) {
+                hideTyping();
+                isSending = false;
+                const errWrapper = document.createElement('div');
+                errWrapper.className = 'msg-wrapper bot';
+                errWrapper.innerHTML = `<div class="msg-bubble" style="background:#fee2e2;color:#991b1b;">خطا در ارتباط با سرور: ${escapeHtml(e.message)}</div>`;
+                messagesContainer.appendChild(errWrapper);
+                scrollToBottom();
+            }
+        }
+
+        // ==========================================
+        // Event Listeners
+        // ==========================================
+        userInput.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+
+        userInput.addEventListener('input', function () {
+            this.style.height = '52px';
+            this.style.height = Math.min(this.scrollHeight, 150) + 'px';
+        });
+
+        // بارگذاری اولیه درخت (اگر مسیر از قبل مقدار دارد)
+        window.onload = () => {
+            const path = document.getElementById('basePath').value.trim();
+            if (path) loadTree();
+        };
+    </script>
+</body>
+</html>

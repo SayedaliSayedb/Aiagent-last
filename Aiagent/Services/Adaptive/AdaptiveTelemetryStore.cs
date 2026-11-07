@@ -1,12 +1,9 @@
 ﻿using System.Collections.Generic;
+using Aiagent.Services.Adaptive.models;
 using Microsoft.Extensions.Options;
 
 namespace Aiagent.Services.Adaptive;
 
-/// <summary>
-/// Bounded in-memory telemetry buffer used by the adaptive controller.
-/// Stores only timings/counts; it never stores prompts or generated text.
-/// </summary>
 public sealed class AdaptiveTelemetryStore
 {
     private readonly object _gate = new();
@@ -38,10 +35,6 @@ public sealed class AdaptiveTelemetryStore
         _maxSequencesProvider = maxSequences;
     }
 
-    // ============================================================
-    // Action log — برای تحلیل علّی و همبستگی اقدام ↔ مشاهده
-    // ============================================================
-
     public void RecordAction(ControlAction action)
     {
         if (action is null) return;
@@ -63,10 +56,6 @@ public sealed class AdaptiveTelemetryStore
                 .ToArray();
         }
     }
-
-    // ============================================================
-    // Arrival / pending tracking
-    // ============================================================
 
     public void RecordArrival(string requestId, int approximatePromptTokens)
     {
@@ -122,7 +111,6 @@ public sealed class AdaptiveTelemetryStore
         {
             if (!_pending.TryGetValue(requestId, out var pending))
             {
-                // Do not invent request start time when the request was not tracked.
                 return;
             }
             _pending.Remove(requestId);
@@ -180,11 +168,6 @@ public sealed class AdaptiveTelemetryStore
                 _observations.Dequeue();
         }
     }
-
-    // ============================================================
-    // Snapshots
-    // ============================================================
-
     public AdaptiveWindowSnapshot GetSnapshot(
         int metricsWindowSeconds,
         int arrivalRateWindowSeconds,

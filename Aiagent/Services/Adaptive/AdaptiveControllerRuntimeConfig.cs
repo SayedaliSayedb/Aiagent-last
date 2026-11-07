@@ -1,14 +1,9 @@
 ﻿using System.Text.Json;
+using Aiagent.Services.Adaptive.models;
 using Microsoft.Extensions.Options;
 
 namespace Aiagent.Services.Adaptive;
 
-/// <summary>
-/// mutable، thread-safe view روی پارامترهای عددی AdaptiveControllerOptions.
-/// فقط پارامترهای عددی/نسبی قابل تغییر در Runtime هستند؛
-/// پارامترهای ساختاری (Enabled, InitialMode, GpuIndex, NvidiaSmiPath, RlsInitialCovariance) ثابت می‌مانند
-/// و فقط با Restart اعمال می‌شوند.
-/// </summary>
 public sealed class AdaptiveControllerRuntimeConfig
 {
     private volatile AdaptiveControllerOptions _current;
@@ -86,8 +81,6 @@ public sealed class AdaptiveControllerRuntimeConfig
         JsonSerializer.Deserialize<AdaptiveControllerOptions>(
             JsonSerializer.Serialize(src))!;
 }
-
-/// <summary>Patch payload. همه null یعنی «بدون تغییر».</summary>
 public sealed record AdaptiveControllerConfigUpdate
 {
     public int? MinConcurrency { get; init; }

@@ -1,4 +1,4 @@
-﻿namespace Aiagent.Services.Adaptive;
+﻿namespace Aiagent.Services.Adaptive.models;
 
 public enum ExperimentStatus { Idle, Running, Completed, Failed }
 

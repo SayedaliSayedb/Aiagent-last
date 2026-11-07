@@ -1,16 +1,18 @@
 using Aiagent.Hubs;
 using Aiagent.Middleware;
 using Aiagent.Services;
+using Aiagent.Services.Adaptive;
+using Aiagent.Services.Adaptive.models;
+using Aiagent.Services.Agent;
 using Aiagent.Services.Auth;
 using Aiagent.Services.LoadTesting;
 using Aiagent.Services.Metrics;
-using Aiagent.Services.Scheduling;   // ⬅️ [SCHEDULING]
-using Aiagent.Services.Adaptive;
+using Aiagent.Services.Scheduling; 
 using Aiagent.Services.Storage;
 using LLama.Native;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.SignalR;
-using Microsoft.Extensions.Options;  // (در صورت نیاز)
+using Microsoft.Extensions.Options; 
 using System.Runtime.InteropServices;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -29,19 +31,12 @@ TaskScheduler.UnobservedTaskException += (s, e) =>
     e.SetObserved();
     Console.ResetColor();
 };
-// ============================================================
-// گام ۱: خواندن تنظیمات
-// ============================================================
 var useCuda = builder.Configuration.GetValue("Llm:Cuda", true);
 var nativeLogging = builder.Configuration.GetValue("Llm:NativeLogging", true);
 
 Console.WriteLine($"🖥️ OS: {RuntimeInformation.OSDescription}");
 Console.WriteLine($"🏗️ Architecture: {RuntimeInformation.ProcessArchitecture}");
 Console.WriteLine($"🎮 CUDA backend requested: {useCuda}");
-
-// ============================================================
-// گام ۲: تشخیص مسیر و فایل‌های CUDA
-// ============================================================
 var baseDir = AppContext.BaseDirectory;
 var cudaDir = Path.Combine(baseDir, "runtimes", "win-x64", "native", "cuda12");
 
@@ -108,10 +103,6 @@ if (Directory.Exists(cudaDir))
         }
     }
 }
-
-// ============================================================
-// گام ۳: افزودن پوشه cuda12 و ریشه به PATH
-// ============================================================
 var currentPath = Environment.GetEnvironmentVariable("PATH") ?? "";
 var pathsToAdd = new List<string>();
 
@@ -129,10 +120,6 @@ if (pathsToAdd.Count > 0)
     foreach (var p in pathsToAdd)
         Console.WriteLine($"   {p}");
 }
-
-// ============================================================
-// گام ۴: پیکربندی NativeLibraryConfig برای CUDA
-// ============================================================
 if (nativeLogging)
 {
     NativeLibraryConfig.All.WithLogCallback((level, message) =>
@@ -155,19 +142,12 @@ NativeLibraryConfig.LLama
 
 NativeApi.llama_empty_call();
 Console.WriteLine("✅ NativeLibraryConfig پیکربندی شد.");
-
-// ============================================================
-// گام ۵: سرویس‌های برنامه
-// ============================================================
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
 builder.Logging.AddDebug();
-
-// ----- Auth + Storage -----
 builder.Services.AddSingleton<IStorageService, LocalStorageService>();
 builder.Services.AddSingleton<IAuthService, JsonAuthService>();
 builder.Services.AddSingleton<IThresholdService, JsonThresholdService>();
-// ----- Metrics -----
 builder.Services.AddSingleton<IGpuMonitor, NvidiaSmiGpuMonitor>();
 builder.Services.AddSingleton<MetricsCollector>();
 builder.Services.AddSingleton<IMetricsCollector>(sp =>
@@ -175,15 +155,13 @@ builder.Services.AddSingleton<IMetricsCollector>(sp =>
 builder.Services.AddHostedService<MetricsPersistenceService>();
 builder.Services.AddSingleton<BaselineSweepPersistence>();
 builder.Services.AddHostedService<BaselineSweepLoader>();
-// ----- سرویس‌های متن -----
+builder.Services.AddSingleton<IAgentFileSystemService, AgentFileSystemService>();
 builder.Services.AddSingleton<ITextAnalysisQueue, MemoryTextAnalysisQueue>();
 builder.Services.AddSingleton<ITextAnalysisRepository, MemoryTextAnalysisRepository>();
-// ----- Scheduling (راهکار ۱: صف‌بندی آگاه از تأخیر) -----
 builder.Services.Configure<SchedulingOptions>(
     builder.Configuration.GetSection(SchedulingOptions.SectionName));
 builder.Services.AddSingleton<SchedulingState>();
 builder.Services.AddSingleton<IRequestScheduler, LatencyAwareScheduler>();
-// ----- Adaptive application-layer controller -----
 builder.Services.AddOptions<AdaptiveControllerOptions>()
     .Bind(builder.Configuration.GetSection(AdaptiveControllerOptions.SectionName))
     .Validate(options => options.IsValid(out _), "AdaptiveController configuration is invalid.")
@@ -194,20 +172,14 @@ builder.Services.AddSingleton<AdaptiveExperimentRunner>();
 builder.Services.AddSingleton<AdaptiveControllerState>();
 builder.Services.AddSingleton<AdaptiveTelemetryStore>();
 builder.Services.AddSingleton<IGpuTelemetryProvider, NvidiaSmiGpuTelemetryProvider>();
-
-// ----- ChatCoordinator (با تزریق IMetricsCollector) -----
-// ----- KV Cache Policy (راهکار ۲: مدیریت اولویت‌محور) -----
 builder.Services.Configure<KvCachePolicyOptions>(
     builder.Configuration.GetSection(KvCachePolicyOptions.SectionName));
 builder.Services.AddSingleton<KvCachePolicyState>();
 builder.Services.AddSingleton<IKvCacheEvictionPolicy, PriorityKvCachePolicy>();
-// ----- Chunked Prefill (راهکار ۴) -----
 builder.Services.Configure<ChunkedPrefillOptions>(
     builder.Configuration.GetSection(ChunkedPrefillOptions.SectionName));
 builder.Services.AddSingleton<ChunkedPrefillState>();
-// ----- Load Testing -----
 builder.Services.AddSingleton<LoadTestService>();
-// ----- Prefix Sharing (راهکار ۳) -----
 builder.Services.Configure<PrefixSharingOptions>(
     builder.Configuration.GetSection(PrefixSharingOptions.SectionName));
 builder.Services.AddSingleton<PrefixSharingState>();
@@ -232,12 +204,8 @@ builder.Services.AddSingleton(sp =>
         sp.GetRequiredService<AdaptiveControllerState>()));                    
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ChatCoordinator>());
 builder.Services.AddHostedService<AdaptiveControllerService>();
-
-// ----- TextAnalysisWorker -----
 builder.Services.AddHostedService<TextAnalysisWorker>();
-
 builder.Services.AddControllersWithViews();
-
 builder.Services.AddSignalR(options =>
 {
     options.KeepAliveInterval = TimeSpan.FromSeconds(15);
@@ -251,10 +219,6 @@ builder.Services.Configure<FormOptions>(options =>
 });
 
 var app = builder.Build();
-
-// ============================================================
-// گام ۶: Middleware Pipeline
-// ============================================================
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
@@ -266,10 +230,6 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthorization();
 app.UseMiddleware<SessionAuthMiddleware>();
-
-// ============================================================
-// گام ۷: Map Hubs و Routes
-// ============================================================
 app.MapHub<MetricsHub>("/metricsHub");
 app.MapHub<ChatHub>("/chatHub");
 app.MapControllers();
@@ -277,10 +237,6 @@ app.MapControllers();
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Dashboard}/{action=Index}/{id?}");
-
-// ============================================================
-// گام ۸: Bridge - اتصال MetricsCollector به SignalR و ChatCoordinator
-// ============================================================
 
 var collector = app.Services.GetRequiredService<MetricsCollector>();
 var runtimeConfig = app.Services.GetRequiredService<AdaptiveControllerRuntimeConfig>();
@@ -303,9 +259,6 @@ collector.ActiveSequencesProvider = () => coordinator.GetActiveSequenceCount();
 collector.MaxSequencesProvider = () => coordinator.GetMaxSequences();
 collector.QueuedRequestsProvider = () => coordinator.GetQueuedCount();
 collector.KvCacheUsageProvider = () => coordinator.GetKvCacheUsagePercent();
-// ============================================================
-// Bridge: ارزیابی آستانه‌ها روی هر نمونه‌ی متریک
-// ============================================================
 var thresholdService = app.Services.GetRequiredService<IThresholdService>();
 
 collector.OnSample += sample =>

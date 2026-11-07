@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using Aiagent.Services.Adaptive.models;
 using Microsoft.Extensions.Options;
 
 namespace Aiagent.Services.Adaptive;

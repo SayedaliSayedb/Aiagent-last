@@ -1,4 +1,4 @@
-﻿namespace Aiagent.Services.Adaptive;
+﻿namespace Aiagent.Services.Adaptive.models;
 
 public enum BaselineSweepStatus { Idle, Running, Completed, Failed, Cancelled }
 

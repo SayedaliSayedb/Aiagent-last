@@ -26,21 +26,17 @@ public class ChatCoordinator : BackgroundService
     private readonly ConcurrentDictionary<string, ConversationState> _conversations = new();
     private readonly ConcurrentDictionary<string, StreamingTokenDecoder> _decoders = new();
 
-    // === راهکار ۱: صف‌بندی ===
     private readonly SchedulingState _schedulingState;
     private readonly IRequestScheduler _scheduler;
     private readonly SchedulingOptions _schedulingOptions;
 
-    // === راهکار ۲: KV Cache Policy ===
     private readonly KvCachePolicyState _kvCacheState;
     private readonly IKvCacheEvictionPolicy _kvCachePolicy;
     private readonly KvCachePolicyOptions _kvCacheOptions;
 
-    // === راهکار ۴: Chunked Prefill ===
     private readonly ChunkedPrefillState _chunkedPrefillState;
     private readonly ChunkedPrefillOptions _chunkedPrefillOptions;
 
-    // === راهکار ۳: Prefix Sharing ===
     private readonly PrefixSharingState _prefixSharingState;
     private readonly PrefixSharingOptions _prefixSharingOptions;
     private readonly PrefixCache _prefixCache;
@@ -144,9 +140,6 @@ public class ChatCoordinator : BackgroundService
             _prefixSharingState.Enabled);
     }
 
-    // =====================================================
-    // APIهای عمومی برای Metrics
-    // =====================================================
     public int GetActiveConversationCount() => _conversations.Count;
 
     public int GetActiveSequenceCount()
@@ -167,9 +160,6 @@ public class ChatCoordinator : BackgroundService
         return SeqMax == 0 ? 0.0 : (double)active / SeqMax * 100.0;
     }
 
-    // =====================================================
-    // کمکی‌ها برای ChatHub
-    // =====================================================
     public bool HasConversation(string connectionId)
         => _conversations.ContainsKey(connectionId);
 
@@ -178,10 +168,8 @@ public class ChatCoordinator : BackgroundService
 
     public IReadOnlyCollection<ConversationState> GetAllConversations()
         => _conversations.Values.ToList();
-
-    // =====================================================
-    // پیام اول
-    // =====================================================
+    // لایه ای که کاربر جدید درخواست جدیدش داخل این تابع میره
+    //user1
     public async Task<ConversationState> SubmitPromptAsync(
         string connectionId,
         string userMessage,
@@ -214,7 +202,7 @@ public class ChatCoordinator : BackgroundService
             {
                 ConnectionId = connectionId,
                 Conversation = null,
-                SystemPrompt = effectiveSystemPrompt,   // ← همیشه مقدار داشته باشد
+                SystemPrompt = effectiveSystemPrompt,
                 IsCompleted = false,
                 IsWaitingForPrompt = false,
                 GeneratedTokens = 0,
@@ -226,11 +214,11 @@ public class ChatCoordinator : BackgroundService
                 Cost = cost,
                 TurnCount = 1,
                 TotalGeneratedTokens = 0,
-
-                // ⬅️ [PREFIX SHARING]
                 RawUserMessage = userMessage
             };
 
+
+            // وارد شدن controll-adaptive
             _adaptiveTelemetry.RecordArrival(connectionId, RequestCost.ApproximateTokens(formatted));
 
             if (_schedulingState.Enabled || _adaptiveControllerState.IsActuating)
@@ -267,10 +255,7 @@ public class ChatCoordinator : BackgroundService
             _executorLock.Release();
         }
     }
-
-    // =====================================================
-    // پیام‌های بعدی
-    // =====================================================
+    // چت دوم به بعد از این تابع استفاده می شود
     public async Task SubmitFollowUpAsync(
         string connectionId,
         string userMessage,
@@ -303,11 +288,10 @@ public class ChatCoordinator : BackgroundService
             state.ErrorMessage = null;
             _decoders.TryRemove(connectionId, out _);
 
-            // ⬅️ [PREFIX SHARING] برای نوبت‌های بعدی، raw message را هم به‌روز کن
             state.RawUserMessage = userMessage;
 
             var formatted = GemmaPromptFormatter.FormatFollowUpTurn(userMessage);
-
+            // محاسبه می کند طول پاسخ چقر خواهد بود
             var cost = RequestCost.Compute(
                 promptLength: RequestCost.ApproximateTokens(formatted),
                 expectedOutputLength: RequestCost.EstimateOutputLength(userMessage),
@@ -345,7 +329,24 @@ public class ChatCoordinator : BackgroundService
         }
     }
 
+    // ⬅️ [NEW] برای فراخوانی‌های خارجی (ChatHub, Worker, ...)
+    // این متد lock می‌گیرد تا با حلقه‌ی infer تداخل نکند.
     public void RemoveConversation(string connectionId)
+    {
+        _executorLock.Wait();
+        try
+        {
+            RemoveConversationInternal(connectionId);
+        }
+        finally
+        {
+            _executorLock.Release();
+        }
+    }
+
+    // ⬅️ [NEW] برای فراخوانی‌های داخلی (از داخل RunInferenceLoopAsync که lock را دارد)
+    // هرگز lock نمی‌گیرد.
+    private void RemoveConversationInternal(string connectionId)
     {
         if (_conversations.TryRemove(connectionId, out var state))
         {
@@ -353,20 +354,14 @@ public class ChatCoordinator : BackgroundService
             _scheduler.Remove(connectionId);
             try { state.TokenChannel.Writer.TryComplete(); } catch { }
             TrySafelyDisposeConversation(state);
-
             _decoders.TryRemove(connectionId, out _);
         }
     }
-
-    // =====================================================
-    // حلقه‌ی مرکزی
-    // =====================================================
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _logger.LogInformation("🔄 حلقه‌ی مرکزی شروع به کار کرد.");
 
-        // ⬅️ [PREFIX SHARING] warmup قبل از شروع حلقه
         if (_prefixSharingState.Enabled)
         {
             await WarmupPrefixCacheAsync(stoppingToken);
@@ -375,12 +370,6 @@ public class ChatCoordinator : BackgroundService
         await RunInferenceLoopAsync(stoppingToken);
     }
 
-    // =====================================================
-    // ⬅️ [PREFIX SHARING] Warmup: prefill System Prompt یک‌بار
-    // =====================================================
-    // =====================================================
-    // ⬅️ [PREFIX SHARING] Warmup: prefill System Prompt یکبار
-    // =====================================================
     private async Task WarmupPrefixCacheAsync(CancellationToken stoppingToken)
     {
         try
@@ -418,7 +407,6 @@ public class ChatCoordinator : BackgroundService
                     return;
                 }
 
-                // ⬅️ [FIX] SaveState فقط با filePath کار می‌کند
                 var tempFile = Path.Combine(Path.GetTempPath(),
                     $"prefixcache_warmup_{Guid.NewGuid():N}.bin");
 
@@ -436,7 +424,6 @@ public class ChatCoordinator : BackgroundService
                     try { File.Delete(tempFile); } catch { }
                 }
 
-                // حالا template را Dispose کن
                 template.Dispose();
             }
             finally
@@ -450,11 +437,9 @@ public class ChatCoordinator : BackgroundService
         }
     }
 
-    /// <summary>ساخت prefix مشترک بین همه‌ی کاربران.</summary>
     private static string BuildSharedPrefix(string systemPrompt)
         => $"<start_of_turn>user\n{systemPrompt}\n\n";
 
-    /// <summary>ساخت suffix اختصاصی هر کاربر (بدون prefix مشترک).</summary>
     private static string BuildSharedSuffix(string userMessage)
         => $"{userMessage}<end_of_turn>\n<start_of_turn>model\n";
 
@@ -489,23 +474,17 @@ public class ChatCoordinator : BackgroundService
 
                 try
                 {
-                    // مرحله ۰: مدیریت صف
                     if (_schedulingState.Enabled || _adaptiveControllerState.IsActuating)
                         ProcessPendingAdmissions();
                     else if (_scheduler.PendingCount > 0)
                         FlushPendingAdmissions();
 
-                    // به‌روزرسانی اولویت‌ها
                     if (_kvCacheState.Enabled && !_conversations.IsEmpty)
                         _kvCachePolicy.UpdatePriorities(_conversations.Values.ToList());
 
-                    // تغذیه‌ی قطعات
                     if (_chunkedPrefillState.Enabled)
                         FeedPrefillChunks();
 
-                    // مرحله ۱: Infer
-                    // ============================================
-                    // ⬅️ [FIX] دیگر IsCompleted را چک نمی‌کنیم، تا EOG token پردازش شود
                     bool anyRequiresInference = _conversations.Values
                         .Any(c => c.Conversation != null
                                && c.Conversation.RequiresInference);
@@ -540,19 +519,19 @@ public class ChatCoordinator : BackgroundService
                         _metrics.RecordBatch();
                     }
 
-                    // مرحله ۲: Sample
                     foreach (var kvp in _conversations.ToArray())
                     {
                         var connectionId = kvp.Key;
                         var state = kvp.Value;
 
                         if (!state.IsAdmitted) continue;
-                        if (state.Conversation == null) continue;
+                        var conv = state.Conversation;
+                        if (conv == null) continue;
                         if (state.IsCompleted) continue;
-                        if (!state.Conversation.RequiresSampling) continue;
+                        if (!conv.RequiresSampling) continue;
                         if (state.IsPrefilling) continue;
 
-                        var token = state.Conversation.Sample(sampler);
+                        var token = conv.Sample(sampler);  
                         var now = DateTime.UtcNow;
                         var nowTimestamp = Stopwatch.GetTimestamp();
 
@@ -562,8 +541,7 @@ public class ChatCoordinator : BackgroundService
                         bool isEog = token.IsEndOfGeneration(vocab);
                         bool isLimit = state.GeneratedTokens >= MaxTokensPerResponse;
 
-                        // EOG/EOS یک علامت پایان است، نه توکن متن خروجی؛ آن را در TPS نشمار.
-                        state.Conversation.Prompt(token);
+                        conv.Prompt(token);
                         if (isEog)
                         {
                             RecordResponseMetrics(state);
@@ -601,8 +579,6 @@ public class ChatCoordinator : BackgroundService
                         state.LastTokenAt = now;
                         state.LastTokenTimestamp = nowTimestamp;
 
-                        // شمارش از نمونه‌گیری مدل انجام می‌شود؛ نه از تعداد قطعه‌های SignalR.
-                        // این بخش قبل از شاخه‌ی حدّ توکن است تا آخرین توکن مجاز نیز شمرده شود.
                         state.OutputTokenCount++;
                         _metrics.RecordTokens(1);
 
@@ -646,7 +622,6 @@ public class ChatCoordinator : BackgroundService
                     _executorLock.Release();
                 }
 
-                // تله‌متری
                 var nowTele = DateTime.UtcNow;
                 if ((nowTele - lastTelemetry).TotalSeconds >= 5)
                 {
@@ -676,10 +651,6 @@ public class ChatCoordinator : BackgroundService
         }
     }
 
-    /// <summary>
-    /// آمار پاسخ را در لحظه‌ی پایان از ساعت monotonic محاسبه و برای داشبورد ثبت می‌کند.
-    /// خروجی ثبت‌شده شامل توکن‌های تولیدشده‌ی واقعی است و به تعداد chunk شبکه وابسته نیست.
-    /// </summary>
     private void RecordResponseMetrics(ConversationState state)
     {
         var outputTokens = Math.Max(0, state.OutputTokenCount);
@@ -711,10 +682,6 @@ public class ChatCoordinator : BackgroundService
         });
     }
 
-    // =====================================================
-    // ⬅️ [SCHEDULING] مدیریت صف
-    // =====================================================
-
     private void ProcessPendingAdmissions()
     {
         if (_scheduler.PendingCount == 0) return;
@@ -727,6 +694,8 @@ public class ChatCoordinator : BackgroundService
         var configuredMaxActive = _schedulingOptions.MaxActiveConversations > 0
             ? Math.Min(_schedulingOptions.MaxActiveConversations, (int)SeqMax)
             : (int)SeqMax;
+
+        // بررسی اولیه و درخواست نظراز controll-adapted
         var maxActive = _adaptiveControllerState.IsActuating
             ? Math.Min(configuredMaxActive, _adaptiveControllerState.TargetConcurrency)
             : configuredMaxActive;
@@ -753,17 +722,15 @@ public class ChatCoordinator : BackgroundService
             _logger.LogInformation(
                 "♻️ آزادسازی فوری slot مکالمه‌ی تمام‌شده {ConnectionId}",
                 c.ConnectionId);
-            RemoveConversation(c.ConnectionId);
+            RemoveConversationInternal(c.ConnectionId);  // ⬅️ [CHANGE]
         }
     }
 
     private void FlushPendingAdmissions()
     {
-        // محاسبه تعداد مکالمات فعال
         var activeCount = _conversations.Values.Count(
             c => c.IsAdmitted && c.Conversation != null);
 
-        // محاسبه سقف مجاز (مشابه منطق ProcessPendingAdmissions)
         var configuredMaxActive = _schedulingOptions.MaxActiveConversations > 0
             ? Math.Min(_schedulingOptions.MaxActiveConversations, (int)SeqMax)
             : (int)SeqMax;
@@ -775,7 +742,6 @@ public class ChatCoordinator : BackgroundService
         var availableSlots = maxActive - activeCount;
         if (availableSlots <= 0) return;
 
-        // برداشتن تعداد مجاز از صف (نه بیشتر)
         var admitted = _scheduler.DequeueAdmittable(
             availableSlots,
             _schedulingOptions.MaxHeavyPrefillsPerStep);
@@ -786,15 +752,7 @@ public class ChatCoordinator : BackgroundService
         if (admitted.Count > 0)
             _logger.LogInformation("🔓 Flush صف: {N} درخواست پذیرفته شد (سقف: {Max}).", admitted.Count, maxActive);
     }
-    // =====================================================
-    // ⬅️ [NEW] تشخیص پیام کوتاه (که Prefix Sharing برایش مناسب نیست)
-    // =====================================================
-    /// <summary>
-    /// بررسی می‌کند آیا پیام کاربر به‌قدری بلند هست که Prefix Sharing
-    /// از دست رفتن زبان را جبران کند.
-    /// 
-    /// قاعده: پیام باید هم حداقل تعداد کاراکتر و هم حداقل تعداد کلمات را داشته باشد.
-    /// </summary>
+
     private bool IsMessageLongEnoughForPrefix(string userMessage)
     {
         if (string.IsNullOrWhiteSpace(userMessage))
@@ -813,38 +771,33 @@ public class ChatCoordinator : BackgroundService
 
         return true;
     }
-    // =====================================================
-    // ⬅️ [ADMISSION] با ادغام هر سه راهکار
-    // =====================================================
+
     private void AdmitState(ConversationState state, string reason)
-{
-    try
     {
-        // ⬅️ [FIX] محافظت: اگر RequiresInference، در صف بمان
-        if (state.Conversation != null && state.Conversation.RequiresInference)
+        try
         {
-            _logger.LogDebug(
-                "⏸️ {ConnectionId}: conversation هنوز Infer نشده؛ به صف برمی‌گردد",
-                state.ConnectionId);
+            if (state.Conversation != null && state.Conversation.RequiresInference)
+            {
+                _logger.LogDebug(
+                    "⏸️ {ConnectionId}: conversation هنوز Infer نشده؛ به صف برمی‌گردد",
+                    state.ConnectionId);
 
-            state.IsAdmitted = false;
-            state.EnqueuedAt = DateTimeOffset.UtcNow;
-            _scheduler.Enqueue(state);
-            return;
-        }
+                state.IsAdmitted = false;
+                state.EnqueuedAt = DateTimeOffset.UtcNow;
+                _scheduler.Enqueue(state);
+                return;
+            }
 
-        bool conversationCreated = false;
-        if (state.Conversation == null)
-        {
-            state.Conversation = _executor.Create();
-            conversationCreated = true;
-        }
+            bool conversationCreated = false;
+            if (state.Conversation == null)
+            {
+                state.Conversation = _executor.Create();
+                conversationCreated = true;
+            }
 
-        bool usedPrefixCache = false;
-        bool usedChunked = false;
+            bool usedPrefixCache = false;
+            bool usedChunked = false;
 
-            // === راهکار ۳: PrefixCache (فقط نوبت اول) ===
-            // === راهکار ۳: PrefixCache (فقط نوبت اول + پیام بلند) ===
             bool shouldUsePrefixCache =
                 _prefixSharingState.Enabled
                 && conversationCreated
@@ -870,8 +823,11 @@ public class ChatCoordinator : BackgroundService
                         var suffix = BuildSharedSuffix(state.RawUserMessage!);
                         newConv.Prompt(suffix);
 
-                        state.Conversation.Dispose();
+                        // Dispose old BEFORE swapping
+                        var oldConv = state.Conversation;
                         state.Conversation = newConv;
+                        try { oldConv.Dispose(); } catch { }
+
                         usedPrefixCache = true;
                         _prefixSharingState.RecordHit();
 
@@ -898,7 +854,6 @@ public class ChatCoordinator : BackgroundService
             }
             else if (_prefixSharingState.Enabled && state.TurnCount == 1)
             {
-                // ⬅️ [NEW] لاگ برای رد کردن آگاهانه
                 _logger.LogDebug(
                     "⏭️ PrefixCache رد شد برای {ConnectionId}: پیام کوتاه ({L} chars < {Min})",
                     state.ConnectionId,
@@ -906,74 +861,68 @@ public class ChatCoordinator : BackgroundService
                     _prefixSharingOptions.MinUserMessageLengthForPrefix);
             }
 
-            // === fallback: Chunked Prefill یا مسیر عادی ===
             if (!usedPrefixCache)
-        {
-            var prompt = state.PendingPrompt!;
-
-            var useChunked = _chunkedPrefillState.Enabled
-                && prompt.Length >= _chunkedPrefillOptions.MinLengthToChunk
-                && (!_chunkedPrefillOptions.OnlyFirstTurn || state.TurnCount <= 1);
-
-            if (useChunked)
             {
-                var chunks = PrefillChunker.Split(
-                    prompt, _chunkedPrefillOptions.ChunkSizeCharacters);
+                var prompt = state.PendingPrompt!;
 
-                state.Conversation.Prompt(chunks[0]);
-                state.PrefillChunks = new Queue<string>(chunks.Skip(1));
-                state.IsPrefilling = state.PrefillChunks.Count > 0;
-                usedChunked = true;
+                var useChunked = _chunkedPrefillState.Enabled
+                    && prompt.Length >= _chunkedPrefillOptions.MinLengthToChunk
+                    && (!_chunkedPrefillOptions.OnlyFirstTurn || state.TurnCount <= 1);
 
-                _logger.LogInformation(
-                    "🧩 {ConnectionId} Chunked Prefill: {N} قطعه",
-                    state.ConnectionId, chunks.Count);
+                if (useChunked)
+                {
+                    var chunks = PrefillChunker.Split(
+                        prompt, _chunkedPrefillOptions.ChunkSizeCharacters);
+
+                    state.Conversation.Prompt(chunks[0]);
+                    state.PrefillChunks = new Queue<string>(chunks.Skip(1));
+                    state.IsPrefilling = state.PrefillChunks.Count > 0;
+                    usedChunked = true;
+
+                    _logger.LogInformation(
+                        "🧩 {ConnectionId} Chunked Prefill: {N} قطعه",
+                        state.ConnectionId, chunks.Count);
+                }
+                else
+                {
+                    state.Conversation.Prompt(prompt);
+                    state.PrefillChunks = null;
+                    state.IsPrefilling = false;
+                }
             }
-            else
-            {
-                state.Conversation.Prompt(prompt);
-                state.PrefillChunks = null;
-                state.IsPrefilling = false;
-            }
+
+            state.IsAdmitted = true;
+            state.AdmittedAt = DateTimeOffset.UtcNow;
+            _adaptiveTelemetry.RecordAdmitted(state.ConnectionId, state.AdmittedAt, GetEffectiveAdmissionTarget());
+            state.PendingPrompt = null;
+
+            var waited = state.EnqueuedAt is { } t
+                ? (DateTimeOffset.UtcNow - t).TotalMilliseconds
+                : 0;
+
+            _logger.LogInformation(
+                "✅ {ConnectionId} پذیرفته شد (reason={R}, waited={W:F0}ms, prefix={PC}, chunked={CH})",
+                state.ConnectionId, reason, waited, usedPrefixCache, usedChunked);
         }
-
-        state.IsAdmitted = true;
-        state.AdmittedAt = DateTimeOffset.UtcNow;
-        _adaptiveTelemetry.RecordAdmitted(state.ConnectionId, state.AdmittedAt, GetEffectiveAdmissionTarget());
-        state.PendingPrompt = null;
-        // Keep PromptSubmittedAt/PromptSubmittedTimestamp from original submission:
-        // TTFT should include queue/admission wait, not reset to zero on admission.
-
-        var waited = state.EnqueuedAt is { } t
-            ? (DateTimeOffset.UtcNow - t).TotalMilliseconds
-            : 0;
-
-        _logger.LogInformation(
-            "✅ {ConnectionId} پذیرفته شد (reason={R}, waited={W:F0}ms, prefix={PC}, chunked={CH})",
-            state.ConnectionId, reason, waited, usedPrefixCache, usedChunked);
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "خطا در admission {ConnectionId}", state.ConnectionId);
+            _adaptiveTelemetry.RecordFailure(state.ConnectionId);
+            state.ErrorMessage = ex.Message;
+            state.IsCompleted = true;
+            state.IsAdmitted = false;
+            state.TokenChannel.Writer.TryComplete();
+        }
     }
-    catch (Exception ex)
-    {
-        _logger.LogError(ex, "خطا در admission {ConnectionId}", state.ConnectionId);
-        _adaptiveTelemetry.RecordFailure(state.ConnectionId);
-        state.ErrorMessage = ex.Message;
-        state.IsCompleted = true;
-        state.IsAdmitted = false;
-        state.TokenChannel.Writer.TryComplete();
-    }
-}
 
     // =====================================================
-    // ⬅️ [KV CACHE POLICY] مدیریت NoKvSlot
+    // ⬅️ [CRITICAL FIX] NoKvSlot — بدون double-dispose
     // =====================================================
-
     private bool HandleNoKvSlotWithPolicy()
     {
         var snapshot = _conversations.Values.ToList();
         if (snapshot.Count == 0) return false;
 
-        // ⬅️ [FIX] اگر فقط یک مکالمه وجود دارد و آن مکالمه هنوز در حال درخواست است،
-        // آن را نکش! به جای آن، context آن را بازنشانی کن.
         var activelyWaiting = snapshot.Where(c =>
             !c.IsCompleted &&
             (c.Conversation?.RequiresInference == true || c.IsWaitingForPrompt)
@@ -1003,9 +952,9 @@ public class ChatCoordinator : BackgroundService
         victim.IsCompleted = true;
         victim.TokenChannel.Writer.TryComplete();
 
-        // ⬅️ [FIX] قبل از Dispose، ابتدا مکالمه را از حالت inference خارج کن
-        TrySafelyDisposeConversation(victim);
-        RemoveConversation(victim.ConnectionId);
+        // ⬅️ [CRITICAL FIX] RemoveConversation خودش TrySafelyDisposeConversation را صدا می‌زند.
+        // دیگر اینجا مستقیم Dispose نمی‌کنیم تا double-dispose رخ ندهد.
+        RemoveConversationInternal(victim.ConnectionId);
 
         _logger.LogWarning(
             "🗑️ KV Cache: قربانی {ConnectionId} حذف شد (priority={P:F2})",
@@ -1014,31 +963,25 @@ public class ChatCoordinator : BackgroundService
         return true;
     }
 
-    /// <summary>
-    /// بازنشانی امن مکالمه با حفظ system prompt و آخرین پیام کاربر،
-    /// تا کاربر مجبور به شروع مکالمه از صفر نشود.
-    /// </summary>
     private bool TryResetConversationContext(ConversationState state)
     {
         try
         {
-            if (state.Conversation == null) return false;
+            var oldConv = state.Conversation;
+            if (oldConv == null) return false;
 
-            // Dispose قبلی (اگر کار کند، بهترین حالت)
-            try { state.Conversation.Dispose(); } catch { }
-
-            // ساخت مکالمه‌ی تازه
+            // ساخت مکالمه‌ی جدید قبل از dispose کردن قدیمی
             var newConv = _executor.Create();
-
-            // بازسازی context از system prompt + آخرین پیام کاربر
             var systemPrompt = state.SystemPrompt ?? DefaultSystemPrompt;
             var lastMessage = state.RawUserMessage ?? "";
-
             var formatted = GemmaPromptFormatter.FormatFirstTurn(lastMessage, systemPrompt);
             newConv.Prompt(formatted);
 
-            // بازنشانی state
+            // ⬅️ Atomic swap اول، بعد dispose قدیمی
             state.Conversation = newConv;
+
+            try { oldConv.Dispose(); } catch { /* swallow */ }
+
             state.GeneratedTokens = 0;
             state.OutputTokenCount = 0;
             state.TurnCount = 1;
@@ -1069,28 +1012,21 @@ public class ChatCoordinator : BackgroundService
         }
     }
 
-    /// <summary>
-    /// Dispose ایمن برای مکالمه‌ای که در حالت RequiresInference است.
-    /// </summary>
+    // =====================================================
+    // ⬅️ [CRITICAL FIX] TrySafelyDisposeConversation — بدون Infer و با null-guard
+    // =====================================================
     private void TrySafelyDisposeConversation(ConversationState state)
     {
-        if (state.Conversation == null) return;
+        var conv = state.Conversation;
+        if (conv == null) return;
+
+        // Set null FIRST so any concurrent access sees null instead of disposed native object.
+        state.Conversation = null;
 
         try
         {
-            // اگر مکالمه هنوز در حالت inference است، ابتدا یک Infer کوتاه
-            // با timeout کوتاه بزن تا executor در وضعیت پایدار قرار گیرد.
-            if (state.Conversation.RequiresInference)
-            {
-                try
-                {
-                    using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
-                    _ = _executor.Infer(cts.Token).GetAwaiter().GetResult();
-                }
-                catch { /* نادیده بگیر */ }
-            }
-
-            state.Conversation.Dispose();
+            // Never call Infer here — we are inside _executorLock.
+            conv.Dispose();
             _logger.LogDebug("مکالمه {Id} با موفقیت dispose شد.", state.ConnectionId);
         }
         catch (Exception ex)
@@ -1101,7 +1037,6 @@ public class ChatCoordinator : BackgroundService
         }
     }
 
-    /// <summary>Fallback زمانی که سیاست KV غیرفعال است.</summary>
     private bool FreeCompletedForFallback()
     {
         var before = _conversations.Count;
@@ -1112,9 +1047,6 @@ public class ChatCoordinator : BackgroundService
         return _conversations.Count < before;
     }
 
-    // =====================================================
-    // ⬅️ [CHUNKED PREFILL] تغذیه‌ی قطعات
-    // =====================================================
     private void FeedPrefillChunks()
     {
         var budget = _chunkedPrefillOptions.MaxChunksPerStep;
@@ -1148,9 +1080,6 @@ public class ChatCoordinator : BackgroundService
         }
     }
 
-    // =====================================================
-    // کمکی‌ها
-    // =====================================================
     private int GetEffectiveAdmissionTarget()
     {
         var configuredMax = _schedulingOptions.MaxActiveConversations > 0
@@ -1176,7 +1105,6 @@ public class ChatCoordinator : BackgroundService
         }
         catch (Exception ex)
         {
-            // Adaptive telemetry must never interrupt inference or token delivery.
             _logger.LogDebug(ex, "ثبت متریک کنترل‌گر تطبیقی برای {ConnectionId} ناموفق بود.", state.ConnectionId);
         }
     }
@@ -1190,7 +1118,7 @@ public class ChatCoordinator : BackgroundService
             .ToList();
 
         foreach (var key in inactive)
-            RemoveConversation(key);
+            RemoveConversationInternal(key);  // ⬅️ [CHANGE]
     }
 
     private static string CleanChunk(string chunk)
@@ -1209,9 +1137,6 @@ public class ChatCoordinator : BackgroundService
     }
 }
 
-// =====================================================
-// فرمتر مخصوص Gemma 3
-// =====================================================
 public static class GemmaPromptFormatter
 {
     public static string FormatFirstTurn(string userMessage, string? systemPrompt = null)

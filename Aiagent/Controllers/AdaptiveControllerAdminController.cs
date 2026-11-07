@@ -1,4 +1,5 @@
 using Aiagent.Services.Adaptive;
+using Aiagent.Services.Adaptive.models;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Aiagent.Controllers;
@@ -93,10 +94,6 @@ public sealed class AdaptiveControllerAdminController : ControllerBase
         _config.Reset();
         return Ok(new { success = true, current = _config.Current });
     }
-
-    // ============================================================
-    // Baseline sweep endpoints
-    // ============================================================
 
     [HttpPost("baseline/start")]
     public async Task<IActionResult> StartBaseline(

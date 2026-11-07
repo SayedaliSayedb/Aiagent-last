@@ -17,10 +17,7 @@ public class MetricsHub : Hub
     public override async Task OnConnectedAsync()
     {
         _logger.LogInformation("Client connected: {ConnectionId}", Context.ConnectionId);
-
-        // ارسال snapshot فوری
         await Clients.Caller.SendAsync("MetricUpdate", _collector.Snapshot());
-
         await base.OnConnectedAsync();
     }
 }

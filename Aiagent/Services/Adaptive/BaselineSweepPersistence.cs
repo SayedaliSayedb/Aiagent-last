@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using Aiagent.Services.Adaptive.models;
 using Aiagent.Services.Storage;
 
 namespace Aiagent.Services.Adaptive;

@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Options;
+﻿using Aiagent.Services.Adaptive.models;
+using Microsoft.Extensions.Options;
 
 namespace Aiagent.Services.Adaptive;
 
@@ -18,9 +19,7 @@ public sealed class AdaptiveControllerState
 
     public event Action<ControlAction>? OnAction;
 
-    public AdaptiveControllerState(
-        IOptions<AdaptiveControllerOptions> options,
-        AdaptiveControllerRuntimeConfig config)
+    public AdaptiveControllerState(IOptions<AdaptiveControllerOptions> options, AdaptiveControllerRuntimeConfig config)
     {
         _bootstrap = options.Value;
         _config = config;

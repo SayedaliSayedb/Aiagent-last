@@ -8,25 +8,18 @@
 
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>چت با هوش مصنوعی</title>
 
-    <link rel="stylesheet"
-          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap"
-          rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
 
     <style>
-
         /* ============================================================
-                                   Design tokens
-                                   ============================================================ */
-
+                                           Design tokens
+                                           ============================================================ */
         :root {
             --turq-900: #004D5A;
             --turq-800: #00697A;
@@ -40,25 +33,20 @@
             --ink-soft: #3C5C63;
             --muted: #7A959B;
             --line: rgba(0, 151, 167, .16);
-            --line-soft: rgba(0, 151, 167, .10);
-            --mono: ui-monospace, "Cascadia Mono", "Segoe UI Mono", Consolas, "Liberation Mono", monospace;
+            --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
             --shadow-sm: 0 4px 14px rgba(0, 77, 90, .07);
             --shadow-md: 0 10px 30px rgba(0, 77, 90, .10);
             --shadow-lg: 0 24px 60px rgba(0, 77, 90, .16);
             --r-lg: 20px;
             --r-md: 14px;
             --r-sm: 10px;
-            /* ============================================================
-                       Layout width tokens (مقادیر پویا برای استفاده‌ی حداکثری از عرض)
-                       ============================================================ */
             --layout-max: min(1440px, 94vw);
             --header-max: min(1600px, 96vw);
         }
 
         /* ============================================================
-                                   Base
-                                   ============================================================ */
-
+                                           Base
+                                           ============================================================ */
         *, *::before, *::after {
             box-sizing: border-box;
         }
@@ -69,13 +57,11 @@
 
         body {
             margin: 0;
-            font-family: "Vazirmatn", "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+            font-family: "Vazirmatn", sans-serif;
             font-size: 15px;
             color: var(--ink);
             background: #F2FAFC;
             overflow: hidden;
-            -webkit-font-smoothing: antialiased;
-            text-rendering: optimizeLegibility;
         }
 
         button, textarea {
@@ -83,15 +69,13 @@
         }
 
         /* ============================================================
-                                   Background decoration
-                                   ============================================================ */
-
+                                           Background decoration
+                                           ============================================================ */
         .bg-decor {
             position: fixed;
             inset: 0;
             z-index: 0;
             pointer-events: none;
-            overflow: hidden;
             background: linear-gradient(180deg, #F7FCFD 0%, #EDF7F9 60%, #E8F5F8 100%);
         }
 
@@ -128,31 +112,26 @@
         }
 
         /* ============================================================
-                                   App shell
-                                   ============================================================ */
-
+                                           App shell & Header
+                                           ============================================================ */
         .app {
             position: relative;
             z-index: 1;
-            height: 100vh;
             height: 100dvh;
             display: flex;
             flex-direction: column;
         }
 
-        /* ---------- Header ---------- */
-
         .app-header {
             flex: 0 0 auto;
             background: rgba(255, 255, 255, .72);
-            -webkit-backdrop-filter: blur(18px) saturate(170%);
-            backdrop-filter: blur(18px) saturate(170%);
+            backdrop-filter: blur(18px);
             border-bottom: 1px solid rgba(255, 255, 255, .85);
             box-shadow: 0 4px 24px rgba(0, 77, 90, .05);
         }
 
         .header-inner {
-            max-width: var(--header-max); /* ← پویا */
+            max-width: var(--header-max);
             margin: 0 auto;
             padding: 12px 28px;
             display: flex;
@@ -171,7 +150,6 @@
         .avatar {
             width: 46px;
             height: 46px;
-            flex: 0 0 auto;
             border-radius: 15px;
             background: linear-gradient(140deg, var(--turq-400) 0%, var(--turq-700) 100%);
             color: #fff;
@@ -181,36 +159,23 @@
             box-shadow: 0 8px 20px rgba(0, 151, 167, .30);
         }
 
-        .brand-text {
-            min-width: 0;
+        .brand-text h1 {
+            margin: 0;
+            font-size: 16.5px;
+            font-weight: 700;
+            color: var(--turq-900);
         }
 
-            .brand-text h1 {
-                margin: 0;
-                font-size: 16.5px;
-                font-weight: 700;
-                color: var(--turq-900);
-                letter-spacing: -.01em;
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-            }
-
-            .brand-text p {
-                margin: 2px 0 0;
-                font-size: 12px;
-                font-weight: 400;
-                color: var(--muted);
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-            }
+        .brand-text p {
+            margin: 2px 0 0;
+            font-size: 12px;
+            color: var(--muted);
+        }
 
         .header-actions {
             display: flex;
             align-items: center;
             gap: 10px;
-            flex: 0 0 auto;
         }
 
         .status-pill {
@@ -285,12 +250,12 @@
 
             .icon-btn:hover {
                 background: var(--turq-050);
-                border-color: rgba(0, 151, 167, .3);
                 transform: translateY(-1px);
             }
 
-        /* ---------- Chat area ---------- */
-
+        /* ============================================================
+                                           Chat area & Messages
+                                           ============================================================ */
         .chat-main {
             position: relative;
             flex: 1 1 auto;
@@ -303,17 +268,12 @@
             flex: 1 1 auto;
             min-height: 0;
             overflow-y: auto;
-            overflow-x: hidden;
             padding: 28px 28px 12px;
             scrollbar-gutter: stable;
         }
 
             .messages::-webkit-scrollbar {
                 width: 10px;
-            }
-
-            .messages::-webkit-scrollbar-track {
-                background: transparent;
             }
 
             .messages::-webkit-scrollbar-thumb {
@@ -323,22 +283,13 @@
                 border-radius: 999px;
             }
 
-                .messages::-webkit-scrollbar-thumb:hover {
-                    background: rgba(0, 151, 167, .35);
-                    background-clip: content-box;
-                }
-
         .messages-inner {
-            max-width: var(--layout-max); /* ← پویا */
+            max-width: var(--layout-max);
             margin: 0 auto;
             display: flex;
             flex-direction: column;
             gap: 18px;
         }
-
-        /* ============================================================
-                                   Message rows
-                                   ============================================================ */
 
         .msg-row {
             display: flex;
@@ -350,13 +301,13 @@
             .msg-row.bot {
                 align-self: flex-start;
                 align-items: flex-start;
-                max-width: min(100%, 1000px); /* ← افزایش یافت */
+                max-width: min(100%, 1000px);
             }
 
             .msg-row.user {
                 align-self: flex-end;
                 align-items: flex-end;
-                max-width: min(85%, 760px); /* ← افزایش یافت */
+                max-width: min(85%, 760px);
             }
 
         @@keyframes msgIn {
@@ -385,8 +336,6 @@
 
             .message.bot {
                 background: rgba(255, 255, 255, .90);
-                -webkit-backdrop-filter: blur(10px);
-                backdrop-filter: blur(10px);
                 border: 1px solid rgba(255, 255, 255, .95);
                 border-top-right-radius: 6px;
                 color: var(--ink);
@@ -415,6 +364,34 @@
             white-space: pre-wrap;
         }
 
+        /* استایل چیپ‌های پیوست در حباب کاربر */
+        .user-attachments {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .user-attach-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 14px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.18);
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            color: #fff;
+            font-size: 13px;
+            font-weight: 500;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            backdrop-filter: blur(4px);
+        }
+
+            .user-attach-chip i {
+                font-size: 15px;
+                opacity: 0.9;
+            }
+
         .msg-body.streaming > .msg-text:last-child::after {
             content: "";
             display: inline-block;
@@ -432,22 +409,11 @@
             }
         }
 
-        .msg-text + .msg-text,
-        .msg-text + .code-block,
-        .code-block + .msg-text,
-        .code-block + .code-block {
+        .msg-text + .msg-text, .msg-text + .code-block, .code-block + .msg-text, .code-block + .code-block {
             margin-top: 12px;
         }
 
-        .msg-body strong {
-            font-weight: 700;
-            color: var(--turq-900);
-        }
-
-        .message.user .msg-body strong {
-            color: #fff;
-        }
-
+        /* Code Blocks & Inline */
         .inline-code {
             font-family: var(--mono);
             font-size: .88em;
@@ -473,14 +439,6 @@
             border-bottom: 1px dashed rgba(0, 151, 167, .5);
         }
 
-            .msg-body a:hover {
-                color: var(--turq-500);
-            }
-
-        /* ============================================================
-                                   Code block
-                                   ============================================================ */
-
         .code-block {
             direction: ltr;
             text-align: left;
@@ -488,48 +446,28 @@
             overflow: hidden;
             background: #0C2429;
             border: 1px solid rgba(0, 188, 212, .22);
-            box-shadow: 0 10px 24px rgba(11, 43, 49, .18);
-            max-width: 100%;
-            min-width: 0;
-            transition: border-color .2s ease, box-shadow .2s ease;
+            margin-top: 12px;
         }
 
             .code-block.streaming {
                 border-color: rgba(0, 188, 212, .55);
-                box-shadow: 0 0 0 3px rgba(0, 188, 212, .12), 0 10px 24px rgba(11, 43, 49, .18);
             }
 
-        /* ✅ این بلاک اصلاح شد (در کد شما اشتباه نوشته شده بود) */
         .code-body {
             margin: 0;
             padding: 14px 16px;
             overflow-x: auto;
-            overflow-y: visible;
             white-space: pre-wrap;
             word-break: break-word;
-            overflow-wrap: anywhere;
             font-family: var(--mono);
             font-size: 13px;
-            line-height: 1.8;
             color: #D9F3F7;
-            tab-size: 4;
-            max-width: 100%;
         }
-
-            .code-body::-webkit-scrollbar {
-                height: 8px;
-            }
-
-            .code-body::-webkit-scrollbar-thumb {
-                background: rgba(255, 255, 255, .18);
-                border-radius: 999px;
-            }
 
         .code-head {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 12px;
             padding: 8px 12px;
             background: rgba(255, 255, 255, .055);
             border-bottom: 1px solid rgba(255, 255, 255, .08);
@@ -538,11 +476,8 @@
         .code-lang {
             font-family: var(--mono);
             font-size: 11px;
-            font-weight: 600;
-            letter-spacing: .09em;
-            text-transform: uppercase;
             color: var(--turq-200);
-            user-select: none;
+            text-transform: uppercase;
         }
 
         .code-copy {
@@ -555,40 +490,22 @@
             background: rgba(255, 255, 255, .07);
             color: #CFEFF4;
             font-size: 12px;
-            font-weight: 500;
             cursor: pointer;
-            transition: .18s ease;
-            white-space: nowrap;
         }
-
-            .code-copy:hover:not(:disabled) {
-                background: rgba(0, 188, 212, .22);
-                border-color: rgba(0, 188, 212, .45);
-                color: #fff;
-            }
-
-            .code-copy:disabled {
-                opacity: .65;
-                cursor: wait;
-            }
 
             .code-copy.copied {
                 background: rgba(76, 175, 80, .20);
-                border-color: rgba(76, 175, 80, .45);
                 color: #B9F6CA;
             }
 
-        /* ============================================================
-                                   Message actions
-                                   ============================================================ */
-
+        /* Actions */
         .msg-actions {
             display: flex;
             align-items: center;
             gap: 2px;
             margin-top: 6px;
             padding: 0 4px;
-            transition: opacity .2s ease, transform .2s ease;
+            transition: opacity .2s ease;
         }
 
         .act-btn {
@@ -601,7 +518,6 @@
             background: transparent;
             color: var(--muted);
             font-size: 12px;
-            font-weight: 500;
             cursor: pointer;
             transition: .18s ease;
         }
@@ -620,7 +536,6 @@
             font-size: 11px;
             color: #93AEB4;
             padding: 0 6px;
-            user-select: none;
         }
 
         @@media (hover: hover) and (pointer: fine) {
@@ -629,17 +544,13 @@
                 transform: translateY(-3px);
             }
 
-            .msg-row:hover .msg-actions,
-            .msg-row:focus-within .msg-actions {
+            .msg-row:hover .msg-actions, .msg-row:focus-within .msg-actions {
                 opacity: 1;
                 transform: none;
             }
         }
 
-        /* ============================================================
-                                   Typing indicator
-                                   ============================================================ */
-
+        /* Typing */
         .typing-bubble {
             display: flex;
             align-items: center;
@@ -647,8 +558,7 @@
             padding: 17px 22px;
             border-radius: var(--r-lg);
             border-top-right-radius: 6px;
-            background: rgba(255, 255, 255, .9);
-            border: 1px solid rgba(255, 255, 255, .95);
+            background: #fff;
             box-shadow: var(--shadow-sm);
         }
 
@@ -680,16 +590,12 @@
             }
         }
 
-        /* ============================================================
-                                   Suggestion chips
-                                   ============================================================ */
-
+        /* Suggestions */
         .suggestions {
             display: flex;
             flex-wrap: wrap;
             gap: 8px;
             margin-top: 12px;
-            max-width: 100%;
         }
 
         .chip {
@@ -705,15 +611,11 @@
 
             .chip:hover {
                 background: #fff;
-                border-color: rgba(0, 151, 167, .38);
                 transform: translateY(-1px);
                 box-shadow: var(--shadow-sm);
             }
 
-        /* ============================================================
-                                   Scroll-to-bottom button
-                                   ============================================================ */
-
+        /* Scroll Btn & Composer */
         .scroll-btn {
             position: absolute;
             left: 50%;
@@ -722,10 +624,8 @@
             width: 42px;
             height: 42px;
             border-radius: 50%;
-            border: 1px solid rgba(255, 255, 255, .9);
+            border: 1px solid #fff;
             background: rgba(255, 255, 255, .92);
-            -webkit-backdrop-filter: blur(12px);
-            backdrop-filter: blur(12px);
             color: var(--turq-700);
             font-size: 15px;
             cursor: pointer;
@@ -744,68 +644,136 @@
                 transform: translate(-50%, 0);
             }
 
-            .scroll-btn:hover {
-                background: #fff;
-                color: var(--turq-500);
-            }
-
-        /* ============================================================
-                                   Composer
-                                   ============================================================ */
-
         .composer {
             flex: 0 0 auto;
-            padding: 10px 28px calc(18px + env(safe-area-inset-bottom, 0px));
-            background: linear-gradient(to top, rgba(255, 255, 255, .88) 40%, rgba(255, 255, 255, .35));
-            -webkit-backdrop-filter: blur(18px) saturate(170%);
-            backdrop-filter: blur(18px) saturate(170%);
-            border-top: 1px solid rgba(255, 255, 255, .85);
+            padding: 10px 28px calc(18px + env(safe-area-inset-bottom));
+            background: rgba(255, 255, 255, .88);
+            backdrop-filter: blur(18px);
+            border-top: 1px solid #fff;
         }
 
         .composer-inner {
-            max-width: var(--layout-max); /* ← پویا */
+            max-width: var(--layout-max);
             margin: 0 auto;
         }
 
         .input-shell {
             display: flex;
-            align-items: flex-end;
-            gap: 10px;
-            padding: 8px 14px 8px 8px;
+            flex-direction: column;
             border-radius: 24px;
-            background: rgba(255, 255, 255, .92);
+            background: #fff;
             border: 1px solid var(--line);
             box-shadow: 0 8px 26px rgba(0, 77, 90, .07);
-            transition: border-color .2s ease, box-shadow .2s ease;
+            position: relative;
         }
 
             .input-shell:focus-within {
                 border-color: rgba(0, 151, 167, .55);
-                box-shadow: 0 0 0 4px rgba(0, 188, 212, .12), 0 8px 26px rgba(0, 77, 90, .07);
             }
+
+        .attachments-area {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 12px 16px 0;
+        }
+
+        .attachment-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            background: var(--turq-050);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            font-size: 12.5px;
+            color: var(--turq-900);
+        }
+
+            .attachment-chip .remove-chip {
+                cursor: pointer;
+                color: #E53935;
+                font-size: 16px;
+                margin-right: 4px;
+            }
+
+        .input-row {
+            display: flex;
+            align-items: flex-end;
+            padding: 8px 14px 8px 8px;
+            gap: 8px;
+        }
+
+        .tool-btn {
+            width: 40px;
+            height: 40px;
+            flex: 0 0 auto;
+            border-radius: 50%;
+            border: 1px solid var(--line);
+            background: transparent;
+            color: var(--turq-700);
+            cursor: pointer;
+            display: grid;
+            place-items: center;
+            font-size: 16px;
+            margin-bottom: 3px;
+            transition: .2s;
+        }
+
+            .tool-btn:hover {
+                background: var(--turq-050);
+                border-color: rgba(0, 151, 167, .3);
+            }
+
+        .plus-menu {
+            position: absolute;
+            bottom: 60px;
+            right: 10px;
+            background: #fff;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,.1);
+            padding: 8px;
+            display: none;
+            flex-direction: column;
+            gap: 4px;
+            z-index: 100;
+        }
+
+            .plus-menu.show {
+                display: flex;
+            }
+
+            .plus-menu button {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                padding: 10px 16px;
+                border: 0;
+                background: transparent;
+                color: var(--ink);
+                border-radius: 8px;
+                cursor: pointer;
+                font-size: 13px;
+                text-align: right;
+                width: 100%;
+            }
+
+                .plus-menu button:hover {
+                    background: #F7FCFD;
+                    color: var(--turq-700);
+                }
 
         #messageInput {
             flex: 1 1 auto;
-            min-width: 0;
             border: 0;
             outline: 0;
             resize: none;
             background: transparent;
-            padding: 11px 4px;
+            padding: 10px 4px;
             font-size: 15px;
-            line-height: 1.8;
             max-height: 160px;
-            color: var(--ink);
-            scrollbar-width: thin;
         }
-
-            #messageInput::placeholder {
-                color: #9DB6BB;
-            }
-
-            #messageInput:disabled {
-                opacity: .6;
-            }
 
         .btn-send {
             position: relative;
@@ -814,36 +782,30 @@
             height: 46px;
             border: 0;
             border-radius: 50%;
-            background: linear-gradient(135deg, var(--turq-400) 0%, var(--turq-700) 100%);
+            background: linear-gradient(135deg, var(--turq-400), var(--turq-700));
             color: #fff;
             font-size: 17px;
             cursor: pointer;
             display: grid;
             place-items: center;
             box-shadow: 0 8px 20px rgba(0, 151, 167, .32);
-            transition: transform .18s ease, box-shadow .18s ease, opacity .18s ease;
+            transition: .18s;
         }
 
             .btn-send:hover:not(:disabled) {
                 transform: translateY(-2px);
-                box-shadow: 0 12px 26px rgba(0, 151, 167, .38);
-            }
-
-            .btn-send:active:not(:disabled) {
-                transform: translateY(0);
             }
 
             .btn-send:disabled {
                 opacity: .42;
                 cursor: not-allowed;
-                box-shadow: none;
             }
 
             .btn-send .spinner {
                 display: none;
                 width: 18px;
                 height: 18px;
-                border: 2px solid rgba(255, 255, 255, .35);
+                border: 2px solid rgba(255,255,255,.35);
                 border-top-color: #fff;
                 border-radius: 50%;
                 animation: spin .8s linear infinite;
@@ -871,22 +833,15 @@
             margin-top: 9px;
             font-size: 11.5px;
             color: var(--muted);
-            user-select: none;
         }
 
             .composer-hint kbd {
-                font-family: inherit;
-                font-size: 11px;
                 padding: 1px 6px;
                 border-radius: 6px;
-                background: rgba(255, 255, 255, .9);
+                background: #fff;
                 border: 1px solid var(--line);
                 color: var(--turq-800);
             }
-
-        /* ============================================================
-                                   Toast
-                                   ============================================================ */
 
         .toast {
             position: fixed;
@@ -897,15 +852,10 @@
             border-radius: 999px;
             background: rgba(11, 43, 49, .94);
             color: #EAFBFF;
-            font-size: 13px;
-            box-shadow: var(--shadow-lg);
             opacity: 0;
             visibility: hidden;
-            transition: .28s cubic-bezier(.22, .61, .36, 1);
+            transition: .28s;
             z-index: 50;
-            pointer-events: none;
-            max-width: 90vw;
-            text-align: center;
         }
 
             .toast.show {
@@ -914,19 +864,107 @@
                 transform: translate(-50%, 0);
             }
 
-        /* ============================================================
-                                   Responsive
-                                   ============================================================ */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,.5);
+            backdrop-filter: blur(4px);
+            display: none;
+            place-items: center;
+            z-index: 1000;
+        }
 
-        @@media (max-width: 1024px) {
-            :root {
-                --layout-max: 96vw;
-                --header-max: 98vw;
+            .modal-overlay.show {
+                display: grid;
             }
+
+        .modal-box {
+            background: #fff;
+            border-radius: 16px;
+            width: min(600px, 90vw);
+            height: 70vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 20px 50px rgba(0,0,0,.2);
+        }
+
+        .modal-head {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--line);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #F7FCFD;
+        }
+
+            .modal-head h3 {
+                margin: 0;
+                font-size: 15px;
+                color: var(--turq-900);
+            }
+
+        .modal-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+            background: #fff;
+        }
+
+        .dir-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            border-bottom: 1px solid #f0f0f0;
+            font-size: 14px;
+            transition: 0.15s;
+        }
+
+            .dir-item:hover {
+                background: #F7FCFD;
+                padding-right: 18px;
+            }
+
+            .dir-item.folder {
+                color: var(--turq-700);
+                font-weight: 500;
+            }
+
+            .dir-item.file {
+                color: var(--ink);
+            }
+
+            .dir-item i {
+                width: 20px;
+                text-align: center;
+                font-size: 16px;
+            }
+
+        .modal-foot {
+            padding: 12px 20px;
+            border-top: 1px solid var(--line);
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 10px;
+            background: #F7FCFD;
+        }
+
+        .btn-cancel {
+            background: #E0E0E0;
+            color: #333;
+            border: 0;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: inherit;
+            font-weight: 500;
         }
 
         @@media (max-width: 720px) {
-
             :root {
                 --layout-max: 100%;
                 --header-max: 100%;
@@ -934,17 +972,6 @@
 
             .header-inner {
                 padding: 10px 14px;
-            }
-
-            .avatar {
-                width: 40px;
-                height: 40px;
-                border-radius: 13px;
-                font-size: 17px;
-            }
-
-            .brand-text h1 {
-                font-size: 15px;
             }
 
             .brand-text p {
@@ -960,10 +987,6 @@
                 padding: 18px 14px 8px;
             }
 
-            .messages-inner {
-                gap: 14px;
-            }
-
             .msg-row.bot {
                 max-width: 100%;
             }
@@ -972,19 +995,8 @@
                 max-width: 92%;
             }
 
-            .message {
-                font-size: 14.5px;
-                padding: 12px 15px;
-                line-height: 1.9;
-            }
-
             .composer {
-                padding: 8px 12px calc(12px + env(safe-area-inset-bottom, 0px));
-            }
-
-            .input-shell {
-                padding: 6px 10px 6px 6px;
-                border-radius: 20px;
+                padding: 8px 12px calc(12px + env(safe-area-inset-bottom));
             }
 
             .btn-send {
@@ -996,112 +1008,79 @@
                 display: none;
             }
 
-            .code-body {
-                font-size: 12px;
-                padding: 12px;
-            }
-
             .msg-actions {
                 opacity: 1;
             }
-
-            .toast {
-                bottom: 84px;
-            }
         }
-
     </style>
 </head>
 
 <body>
-
-    <div class="bg-decor">
-        <span class="blob blob-1"></span>
-        <span class="blob blob-2"></span>
-        <span class="blob blob-3"></span>
-    </div>
-
+    <div class="bg-decor"><span class="blob blob-1"></span><span class="blob blob-2"></span><span class="blob blob-3"></span></div>
 
     <div class="app">
-
         <header class="app-header">
             <div class="header-inner">
                 <div class="brand">
-                    <div class="avatar">
-                        <i class="fas fa-robot"></i>
-                    </div>
-                    <div class="brand-text">
-                        <h1>دستیار هوش مصنوعی</h1>
-                        <p>پاسخ‌های لحظه‌ای با Gemma 3</p>
-                    </div>
+                    <div class="avatar"><i class="fas fa-robot"></i></div>
+                    <div class="brand-text"><h1>دستیار هوش مصنوعی</h1><p>پاسخ‌های لحظه‌ای با Gemma 3</p></div>
                 </div>
                 <div class="header-actions">
-                    <div class="status-pill connecting" id="statusPill">
-                        <span class="dot"></span>
-                        <span id="statusText">در حال اتصال…</span>
-                    </div>
-                    <button type="button"
-                            class="icon-btn"
-                            id="clearButton"
-                            title="گفتگوی جدید">
-                        <i class="fas fa-rotate-right"></i>
-                    </button>
+                    <div class="status-pill connecting" id="statusPill"><span class="dot"></span><span id="statusText">در حال اتصال…</span></div>
+                    <button type="button" class="icon-btn" id="clearButton" title="گفتگوی جدید"><i class="fas fa-rotate-right"></i></button>
                 </div>
             </div>
         </header>
 
-
         <main class="chat-main">
-
-            <div class="messages" id="messages">
-                <div class="messages-inner" id="messagesInner"></div>
-            </div>
-
-            <button type="button"
-                    class="scroll-btn"
-                    id="scrollButton"
-                    title="رفتن به آخرین پیام">
-                <i class="fas fa-arrow-down"></i>
-            </button>
-
+            <div class="messages" id="messages"><div class="messages-inner" id="messagesInner"></div></div>
+            <button type="button" class="scroll-btn" id="scrollButton"><i class="fas fa-arrow-down"></i></button>
         </main>
-
 
         <footer class="composer">
             <div class="composer-inner">
                 <div class="input-shell">
-                    <textarea id="messageInput"
-                              rows="1"
-                              placeholder="پیام خود را بنویسید..."
-                              autocomplete="off"></textarea>
-                    <button class="btn-send"
-                            id="sendButton"
-                            type="button"
-                            title="ارسال">
-                        <i class="fas fa-paper-plane"></i>
-                        <span class="spinner"></span>
-                    </button>
+                    <div class="attachments-area" id="attachmentsArea"></div>
+                    <div class="plus-menu" id="plusMenu">
+                        <button type="button" onclick="document.getElementById('fileInput').click(); closePlusMenu();"><i class="fas fa-file-upload" style="color:var(--turq-500)"></i> آپلود فایل</button>
+                        <button type="button" onclick="document.getElementById('folderInput').click(); closePlusMenu();"><i class="fas fa-folder-upload" style="color:#FFB020"></i> آپلود پوشه</button>
+                    </div>
+                    <input type="file" id="fileInput" style="display:none" multiple>
+                    <input type="file" id="folderInput" style="display:none" webkitdirectory directory multiple>
+
+                    <div class="input-row">
+                        <button type="button" class="tool-btn" id="btnPlus" title="پیوست فایل"><i class="fas fa-plus"></i></button>
+                        <button type="button" class="tool-btn" id="btnFolder" title="مرور پوشه‌های سرور"><i class="fas fa-folder"></i></button>
+                        <textarea id="messageInput" rows="1" placeholder="پیام خود را بنویسید..." autocomplete="off"></textarea>
+                        <button class="btn-send" id="sendButton" type="button"><i class="fas fa-paper-plane"></i><span class="spinner"></span></button>
+                    </div>
                 </div>
-                <div class="composer-hint">
-                    <span><kbd>Enter</kbd> ارسال</span>
-                    <span>·</span>
-                    <span><kbd>Shift</kbd> + <kbd>Enter</kbd> خط جدید</span>
-                </div>
+                <div class="composer-hint"><span><kbd>Enter</kbd> ارسال</span><span>·</span><span><kbd>Shift</kbd> + <kbd>Enter</kbd> خط جدید</span></div>
             </div>
         </footer>
-
     </div>
 
+    <div class="modal-overlay" id="folderModal">
+        <div class="modal-box">
+            <div class="modal-head">
+                <h3><i class="fas fa-folder-open" style="color:var(--turq-500)"></i> مرور فایل‌های سرور</h3>
+                <button class="btn-cancel" style="padding:4px 8px;" onclick="closeFolderModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body" id="folderBody"><div style="text-align:center; padding:20px;">در حال بارگذاری...</div></div>
+            <div class="modal-foot">
+                <span id="currentPathDisplay" style="margin-right:auto; font-size:12px; color:var(--muted);" dir="ltr"></span>
+                <button class="btn-cancel" onclick="closeFolderModal()">بستن</button>
+            </div>
+        </div>
+    </div>
 
     <div class="toast" id="toast"></div>
 
-
     <script src="~/lib/microsoft/signalr/dist/browser/signalr.js"></script>
-
     <script>
-
         "use strict";
 
+        // ================= DOM Elements =================
         const messagesScroll = document.getElementById("messages");
         const messagesInner = document.getElementById("messagesInner");
         const messageInput = document.getElementById("messageInput");
@@ -1112,20 +1091,23 @@
         const statusText = document.getElementById("statusText");
         const toastEl = document.getElementById("toast");
 
+        // ================= State =================
         let currentBotRow = null;
         let currentBotBody = null;
         let currentBotRaw = "";
         let isStreaming = false;
-        let renderScheduled = false;
         let typingEl = null;
-        let stickToBottom = true;
+        let renderScheduled = false;
+        let attachedFiles = []; // [{ name, content }]
 
+        // ================= SignalR Init =================
         const connection = new signalR.HubConnectionBuilder()
             .withUrl("/chatHub")
             .configureLogging(signalR.LogLevel.Information)
             .withAutomaticReconnect([0, 2000, 5000, 10000])
             .build();
 
+        // ================= SignalR Events =================
         connection.on("ReceiveUserMessage", function (message) {
             addUserMessage(message);
             showTyping();
@@ -1170,23 +1152,9 @@
             messageInput.focus();
         });
 
-        connection.onreconnecting(function () {
-            setStatus("connecting");
-            sendButton.disabled = true;
-        });
-
-        connection.onreconnected(function () {
-            setStatus("online");
-            sendButton.disabled = false;
-            messageInput.focus();
-        });
-
-        connection.onclose(function () {
-            setStatus("offline");
-            sendButton.disabled = true;
-            hideTyping();
-            setComposerBusy(false);
-        });
+        connection.onreconnecting(function () { setStatus("connecting"); sendButton.disabled = true; });
+        connection.onreconnected(function () { setStatus("online"); sendButton.disabled = false; messageInput.focus(); });
+        connection.onclose(function () { setStatus("offline"); sendButton.disabled = true; hideTyping(); setComposerBusy(false); });
 
         async function startConnection() {
             setStatus("connecting");
@@ -1207,236 +1175,45 @@
         function setStatus(state) {
             statusPill.classList.remove("online", "connecting", "offline");
             statusPill.classList.add(state);
-            statusText.textContent =
-                state === "online" ? "آنلاین"
-                    : state === "connecting" ? "در حال اتصال…"
-                        : "قطع اتصال";
+            statusText.textContent = state === "online" ? "آنلاین" : state === "connecting" ? "در حال اتصال…" : "قطع اتصال";
         }
 
-        function escapeHtml(value) {
-            return String(value).replace(/[&<>"']/g, function (ch) {
-                return {
-                    "&": "&amp;",
-                    "<": "&lt;",
-                    ">": "&gt;",
-                    '"': "&quot;",
-                    "'": "&#39;"
-                }[ch];
-            });
-        }
+        // ================= UI Helpers (Messages) =================
+        function addUserMessage(rawPayload) {
+            let displayText = rawPayload;
+            let fileNames = [];
 
-        function formatInline(text) {
-            let html = escapeHtml(text);
-            html = html.replace(/`([^`\n]+)`/g, '<code class="inline-code">$1</code>');
-            html = html.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
-            html = html.replace(/(https?:\/\/[^\s<]+)/g,
-                '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
-            return html;
-        }
-
-        /**
-         * اگر کد تولیدشده هیچ newline نداشته باشد ولی طولانی باشد،
-         * به‌صورت heuristic آن را به خطوط منطقی می‌شکند.
-         */
-        function normalizeCodeNewlines(code) {
-            if (!code) return code;
-            if (code.includes("\n")) return code;
-            if (code.length < 60) return code;
-
-            let result = code;
-            result = result.replace(/;\s*/g, ";\n");
-            result = result.replace(/\{\s*/g, "{\n    ");
-            result = result.replace(/\s*\}/g, "\n}");
-            result = result.replace(/\}([^\s\n;,)])/g, "}\n$1");
-            result = result.replace(/([^\n])(\/\/)/g, "$1\n$2");
-            result = result.replace(/\n{3,}/g, "\n\n");
-            result = result
-                .split("\n")
-                .map(line => line.replace(/\s+$/, ""))
-                .join("\n");
-
-            return result;
-        }
-
-        function splitCodeBlocks(text) {
-
-            const parts = [];
-            let index = 0;
-
-            const COMMON_LANGS = [
-                'csharp', 'cs', 'javascript', 'js', 'typescript', 'ts',
-                'python', 'py', 'java', 'cpp', 'c', 'go', 'rust', 'ruby',
-                'php', 'swift', 'kotlin', 'sql', 'html', 'css', 'xml',
-                'json', 'yaml', 'bash', 'sh', 'powershell', 'ps1',
-                'markdown', 'md', 'text', 'plaintext', 'console', 'shell'
-            ];
-
-            while (index < text.length) {
-
-                const start = text.indexOf("```", index);
-
-                if (start === -1) {
-                    parts.push({ type: "text", content: text.slice(index) });
-                    break;
-                }
-
-                if (start > index) {
-                    parts.push({
-                        type: "text",
-                        content: text.slice(index, start)
-                    });
-                }
-
-                const afterFence = start + 3;
-
-                const lookahead = text.slice(afterFence, afterFence + 40);
-                const firstNewlineRel = lookahead.indexOf("\n");
-                const firstSpaceRel = lookahead.indexOf(" ");
-
-                let lang = "";
-                let codeStart = afterFence;
-
-                if (firstNewlineRel !== -1 && (firstSpaceRel === -1 || firstNewlineRel < firstSpaceRel)) {
-                    const lineBreak = afterFence + firstNewlineRel;
-                    const candidate = text.slice(afterFence, lineBreak).trim();
-
-                    if (/^[a-zA-Z0-9_+\-#]{1,15}$/.test(candidate)) {
-                        lang = candidate;
-                        codeStart = lineBreak + 1;
-                    } else {
-                        lang = "";
-                        codeStart = afterFence;
-                    }
-                } else {
-                    const tokenMatch = text.slice(afterFence).match(/^([a-zA-Z0-9_+\-#]{1,15})/);
-
-                    if (tokenMatch && COMMON_LANGS.includes(tokenMatch[1].toLowerCase())) {
-                        lang = tokenMatch[1];
-                        codeStart = afterFence + tokenMatch[1].length;
-                        if (text[codeStart] === '\n') codeStart++;
-                    } else {
-                        lang = "";
-                        codeStart = afterFence;
-                    }
-                }
-
-                const end = text.indexOf("```", codeStart);
-
-                if (end === -1) {
-                    parts.push({
-                        type: "code",
-                        lang: lang,
-                        content: text.slice(codeStart),
-                        closed: false
-                    });
-                    index = text.length;
-                }
-                else {
-                    parts.push({
-                        type: "code",
-                        lang: lang,
-                        content: text.slice(codeStart, end).replace(/\n$/, ""),
-                        closed: true
-                    });
-                    index = end + 3;
-                }
+            // استخراج نام فایل‌ها از پیام دریافتی
+            const regex = /\[ATTACHMENT_START:(.*?)\]\n([\s\S]*?)\n\[ATTACHMENT_END\]/g;
+            let match;
+            while ((match = regex.exec(rawPayload)) !== null) {
+                fileNames.push(match[1]);
             }
 
-            return parts;
-        }
+            // حذف متن خام فایل از پیام نمایشی
+            displayText = rawPayload.replace(regex, "").trim();
 
-        function codeBlockHtml(part) {
+            const created = createRow("user", displayText || (fileNames.length > 0 ? "فایل ارسال شد" : ""));
 
-            const lang = part.lang ? escapeHtml(part.lang) : "code";
-            const isOpen = !part.closed;
-            const normalizedContent = normalizeCodeNewlines(part.content);
-
-            const copyButton = isOpen
-                ? '<button type="button" class="code-copy" disabled>' +
-                      '<i class="fas fa-spinner fa-spin"></i><span>در حال نوشتن…</span>' +
-                  '</button>'
-                : '<button type="button" class="code-copy" data-action="copy-code">' +
-                      '<i class="far fa-copy"></i><span>کپی</span>' +
-                  '</button>';
-
-            return '' +
-                '<div class="code-block' + (isOpen ? ' streaming' : '') + '" dir="ltr">' +
-                    '<div class="code-head">' +
-                        '<span class="code-lang">' + lang + '</span>' +
-                        copyButton +
-                    '</div>' +
-                    '<pre class="code-body"><code>' +
-                        escapeHtml(normalizedContent) +
-                    '</code></pre>' +
-                '</div>';
-        }
-
-        function buildBotHtml(raw) {
-
-            const parts = splitCodeBlocks(raw);
-            let html = "";
-
-            for (let i = 0; i < parts.length; i++) {
-
-                const part = parts[i];
-
-                if (part.type === "text") {
-                    const trimmed = part.content.trim();
-                    if (!trimmed) continue;
-                    html += '<div class="msg-text">' +
-                        formatInline(trimmed) +
-                        "</div>";
-                }
-                else {
-                    html += codeBlockHtml(part);
-                }
+            if (displayText) {
+                const t = document.createElement("div");
+                t.className = "msg-text";
+                t.textContent = displayText;
+                created.body.appendChild(t);
             }
 
-            if (!html && isStreaming)
-                html = '<div class="msg-text"></div>';
-
-            return html;
-        }
-
-        function actionsHtml() {
-            return '' +
-                '<button type="button" class="act-btn" data-action="copy" title="کپی متن">' +
-                    '<i class="far fa-copy"></i><span>کپی</span>' +
-                '</button>' +
-                '<button type="button" class="act-btn" data-action="share" title="اشتراک‌گذاری">' +
-                    '<i class="fas fa-share-nodes"></i><span>اشتراک‌گذاری</span>' +
-                '</button>' +
-                '<span class="msg-time">' + getCurrentTime() + "</span>";
-        }
-
-        function createRow(type, rawText) {
-
-            const row = document.createElement("div");
-            row.className = "msg-row " + type;
-            row._rawText = rawText || "";
-
-            const message = document.createElement("div");
-            message.className = "message " + type;
-
-            const body = document.createElement("div");
-            body.className = "msg-body";
-
-            message.appendChild(body);
-
-            const actions = document.createElement("div");
-            actions.className = "msg-actions";
-            actions.innerHTML = actionsHtml();
-
-            row.appendChild(message);
-            row.appendChild(actions);
-            messagesInner.appendChild(row);
-
-            return { row: row, message: message, body: body };
-        }
-
-        function addUserMessage(text) {
-            const created = createRow("user", text);
-            created.body.textContent = text;
+            // نمایش چیپ‌های فایل
+            if (fileNames.length > 0) {
+                const wrap = document.createElement("div");
+                wrap.className = "user-attachments";
+                fileNames.forEach(name => {
+                    const chip = document.createElement("div");
+                    chip.className = "user-attach-chip";
+                    chip.innerHTML = `<i class="fas fa-file-alt"></i> <span>${escapeHtml(name)}</span>`;
+                    wrap.appendChild(chip);
+                });
+                created.body.appendChild(wrap);
+            }
             scrollToBottom();
         }
 
@@ -1453,6 +1230,37 @@
             currentBotRaw = "";
             currentBotBody.classList.add("streaming");
             scrollToBottom();
+        }
+
+        function createRow(type, rawText) {
+            const row = document.createElement("div");
+            row.className = "msg-row " + type;
+            row._rawText = rawText || "";
+
+            const message = document.createElement("div");
+            message.className = "message " + type;
+
+            const body = document.createElement("div");
+            body.className = "msg-body";
+            message.appendChild(body);
+
+            const actions = document.createElement("div");
+            actions.className = "msg-actions";
+            actions.innerHTML = actionsHtml();
+
+            row.appendChild(message);
+            row.appendChild(actions);
+            messagesInner.appendChild(row);
+
+            return { row: row, message: message, body: body };
+        }
+
+        function actionsHtml() {
+            return `
+                <button type="button" class="act-btn" data-action="copy"><i class="far fa-copy"></i><span>کپی</span></button>
+                <button type="button" class="act-btn" data-action="share"><i class="fas fa-share-nodes"></i><span>اشتراک‌گذاری</span></button>
+                <span class="msg-time">${getCurrentTime()}</span>
+            `;
         }
 
         function scheduleRender() {
@@ -1475,268 +1283,315 @@
             if (typingEl) return;
             typingEl = document.createElement("div");
             typingEl.className = "msg-row bot";
-            typingEl.innerHTML =
-                '<div class="typing-bubble">' +
-                    "<span></span><span></span><span></span>" +
-                "</div>";
+            typingEl.innerHTML = '<div class="typing-bubble"><span></span><span></span><span></span></div>';
             messagesInner.appendChild(typingEl);
             scrollToBottom();
         }
 
         function hideTyping() {
-            if (!typingEl) return;
-            typingEl.remove();
-            typingEl = null;
+            if (typingEl) { typingEl.remove(); typingEl = null; }
         }
 
-        async function sendMessage() {
+        // ================= Markdown & Code Block Processing =================
+        function escapeHtml(value) {
+            return String(value).replace(/[&<>"']/g, function (ch) {
+                return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+            });
+        }
 
-            const text = messageInput.value.trim();
-            if (!text) return;
+        function formatInline(text) {
+            let html = escapeHtml(text);
+            html = html.replace(/`([^`\n]+)`/g, '<code class="inline-code">$1</code>');
+            html = html.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+            html = html.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+            return html;
+        }
+
+        function normalizeCodeNewlines(code) {
+            if (!code) return code;
+            if (code.includes("\n")) return code;
+            if (code.length < 60) return code;
+            let result = code;
+            result = result.replace(/;\s*/g, ";\n").replace(/\{\s*/g, "{\n    ").replace(/\s*\}/g, "\n}").replace(/\}([^\s\n;,)])/g, "}\n$1").replace(/([^\n])(\/\/)/g, "$1\n$2").replace(/\n{3,}/g, "\n\n");
+            return result.split("\n").map(line => line.replace(/\s+$/, "")).join("\n");
+        }
+
+        function splitCodeBlocks(text) {
+            const parts = [];
+            let index = 0;
+            const COMMON_LANGS = ['csharp', 'cs', 'javascript', 'js', 'typescript', 'ts', 'python', 'py', 'java', 'cpp', 'c', 'go', 'rust', 'ruby', 'php', 'swift', 'kotlin', 'sql', 'html', 'css', 'xml', 'json', 'yaml', 'bash', 'sh', 'powershell', 'ps1', 'markdown', 'md', 'text', 'plaintext', 'console', 'shell'];
+
+            while (index < text.length) {
+                const start = text.indexOf("```", index);
+                if (start === -1) { parts.push({ type: "text", content: text.slice(index) }); break; }
+                if (start > index) parts.push({ type: "text", content: text.slice(index, start) });
+
+                const afterFence = start + 3;
+                const lookahead = text.slice(afterFence, afterFence + 40);
+                const firstNewlineRel = lookahead.indexOf("\n");
+                const firstSpaceRel = lookahead.indexOf(" ");
+                let lang = "";
+                let codeStart = afterFence;
+
+                if (firstNewlineRel !== -1 && (firstSpaceRel === -1 || firstNewlineRel < firstSpaceRel)) {
+                    const lineBreak = afterFence + firstNewlineRel;
+                    const candidate = text.slice(afterFence, lineBreak).trim();
+                    if (/^[a-zA-Z0-9_+\-#]{1,15}$/.test(candidate)) { lang = candidate; codeStart = lineBreak + 1; } else { codeStart = afterFence; }
+                } else {
+                    const tokenMatch = text.slice(afterFence).match(/^([a-zA-Z0-9_+\-#]{1,15})/);
+                    if (tokenMatch && COMMON_LANGS.includes(tokenMatch[1].toLowerCase())) { lang = tokenMatch[1]; codeStart = afterFence + tokenMatch[1].length; if (text[codeStart] === '\n') codeStart++; } else { codeStart = afterFence; }
+                }
+
+                const end = text.indexOf("```", codeStart);
+                if (end === -1) { parts.push({ type: "code", lang: lang, content: text.slice(codeStart), closed: false }); index = text.length; }
+                else { parts.push({ type: "code", lang: lang, content: text.slice(codeStart, end).replace(/\n$/, ""), closed: true }); index = end + 3; }
+            }
+            return parts;
+        }
+
+        function codeBlockHtml(part) {
+            const lang = part.lang ? escapeHtml(part.lang) : "code";
+            const isOpen = !part.closed;
+            const normalizedContent = normalizeCodeNewlines(part.content);
+            const copyButton = isOpen
+                ? '<button type="button" class="code-copy" disabled><i class="fas fa-spinner fa-spin"></i><span>در حال نوشتن…</span></button>'
+                : '<button type="button" class="code-copy" data-action="copy-code"><i class="far fa-copy"></i><span>کپی</span></button>';
+            return `<div class="code-block${isOpen ? ' streaming' : ''}" dir="ltr"><div class="code-head"><span class="code-lang">${lang}</span>${copyButton}</div><pre class="code-body"><code>${escapeHtml(normalizedContent)}</code></pre></div>`;
+        }
+
+        function buildBotHtml(raw) {
+            const parts = splitCodeBlocks(raw);
+            let html = "";
+            for (let i = 0; i < parts.length; i++) {
+                const part = parts[i];
+                if (part.type === "text") {
+                    const trimmed = part.content.trim();
+                    if (!trimmed) continue;
+                    html += '<div class="msg-text">' + formatInline(trimmed) + "</div>";
+                } else {
+                    html += codeBlockHtml(part);
+                }
+            }
+            if (!html && isStreaming) html = '<div class="msg-text"></div>';
+            return html;
+        }
+
+        // ================= Send Message Logic =================
+        async function sendMessage() {
+            let text = messageInput.value.trim();
+            if (!text && attachedFiles.length === 0) return;
 
             if (connection.state !== signalR.HubConnectionState.Connected) {
                 toast("اتصال به سرور برقرار نیست.");
                 return;
             }
-
             if (isStreaming) {
                 toast("لطفاً تا پایان پاسخ صبر کنید.");
                 return;
             }
 
+            let payload = text;
+
+            // فرمت مخفی برای ارسال فایل‌ها به سرور
+            if (attachedFiles.length > 0) {
+                payload += "\n\n";
+                attachedFiles.forEach(f => {
+                    payload += `[ATTACHMENT_START:${f.name}]\n${f.content || "(فرمت باینری - بدون محتوا)"}\n[ATTACHMENT_END]\n`;
+                });
+            }
+
             removeSuggestions();
-
             messageInput.value = "";
+            clearAttachments();
             autoResize();
-
             setComposerBusy(true);
 
             try {
-                await connection.invoke("SendMessage", text);
-            }
-            catch (error) {
+                await connection.invoke("SendMessage", payload);
+            } catch (error) {
                 hideTyping();
                 setComposerBusy(false);
-                addBotMessage("❌ خطا در ارسال پیام: " + getErrorMessage(error));
+                addBotMessage("❌ خطا در ارسال پیام: " + (error.message || error));
             }
         }
 
+        sendButton.addEventListener("click", sendMessage);
+        messageInput.addEventListener("keydown", function (event) {
+            if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                sendMessage();
+            }
+        });
+
         function setComposerBusy(busy) {
             sendButton.classList.toggle("loading", busy);
-            sendButton.disabled = busy ||
-                connection.state !== signalR.HubConnectionState.Connected;
+            sendButton.disabled = busy || connection.state !== signalR.HubConnectionState.Connected;
             messageInput.disabled = false;
             if (!busy) messageInput.focus();
         }
 
         function autoResize() {
             messageInput.style.height = "auto";
-            messageInput.style.height =
-                Math.min(messageInput.scrollHeight, 160) + "px";
+            messageInput.style.height = Math.min(messageInput.scrollHeight, 160) + "px";
+        }
+        messageInput.addEventListener("input", autoResize);
+
+        // ================= File Upload & Modal Logic =================
+        document.getElementById("btnPlus").addEventListener("click", (e) => {
+            e.stopPropagation();
+            document.getElementById("plusMenu").classList.toggle("show");
+        });
+        function closePlusMenu() { document.getElementById("plusMenu").classList.remove("show"); }
+        document.addEventListener("click", (e) => { if (!e.target.closest("#btnPlus") && !e.target.closest("#plusMenu")) closePlusMenu(); });
+
+        document.getElementById("fileInput").addEventListener("change", (e) => handleFileUpload(e.target.files));
+        document.getElementById("folderInput").addEventListener("change", (e) => handleFileUpload(e.target.files));
+
+        async function handleFileUpload(files) {
+            if (files.length === 0) return;
+            toast("در حال آپلود...");
+
+            const formData = new FormData();
+            for (let i = 0; i < files.length; i++) formData.append("files", files[i]);
+
+            try {
+                const res = await fetch('/api/chat/tools/upload', { method: 'POST', body: formData });
+                const data = await res.json();
+                if (data.success) {
+                    data.files.forEach((fName) => { attachedFiles.push({ name: fName, content: data.extractedText }); });
+                    renderAttachments();
+                    toast("فایل پیوست شد.");
+                } else {
+                    toast("خطا: " + data.error);
+                }
+            } catch (err) {
+                toast("خطای شبکه در آپلود.");
+            }
+            document.getElementById("fileInput").value = "";
+            document.getElementById("folderInput").value = "";
         }
 
+        function renderAttachments() {
+            const area = document.getElementById("attachmentsArea");
+            area.innerHTML = attachedFiles.map((f, index) => `
+                <div class="attachment-chip">
+                    <i class="fas fa-file-alt"></i> ${escapeHtml(f.name)}
+                    <span class="remove-chip" onclick="removeAttachment(${index})">&times;</span>
+                </div>
+            `).join("");
+        }
+        function removeAttachment(index) { attachedFiles.splice(index, 1); renderAttachments(); }
+        function clearAttachments() { attachedFiles = []; renderAttachments(); }
+
+        const folderModal = document.getElementById("folderModal");
+        const folderBody = document.getElementById("folderBody");
+        const currentPathDisplay = document.getElementById("currentPathDisplay");
+
+        document.getElementById("btnFolder").addEventListener("click", () => { folderModal.classList.add("show"); loadDirectory(""); });
+        function closeFolderModal() { folderModal.classList.remove("show"); }
+
+        async function loadDirectory(path) {
+            currentPathDisplay.innerText = `/Workspace/${path}`;
+            folderBody.innerHTML = '<div style="text-align:center; padding:20px;">در حال بارگذاری...</div>';
+            try {
+                const res = await fetch(`/api/chat/tools/list?path=${encodeURIComponent(path)}`);
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error);
+
+                let html = "";
+                if (path !== "") {
+                    const parent = path.split('/').slice(0, -1).join('/');
+                    html += `<div class="dir-item folder" onclick="loadDirectory('${parent}')"><i class="fas fa-arrow-up"></i> بازگشت</div>`;
+                }
+                data.directories.forEach(d => {
+                    const newPath = path ? `${path}/${d}` : d;
+                    html += `<div class="dir-item folder" onclick="loadDirectory('${newPath}')"><i class="fas fa-folder" style="color:#FFB020"></i> ${d}</div>`;
+                });
+                data.files.forEach(f => {
+                    const filePath = path ? `${path}/${f}` : f;
+                    html += `<div class="dir-item file" onclick="selectFileFromServer('${filePath}')"><i class="fas fa-file-alt" style="color:var(--turq-500)"></i> ${f}</div>`;
+                });
+                if (!html) html = '<div style="text-align:center; padding:20px; color:var(--muted);">پوشه خالی است.</div>';
+                folderBody.innerHTML = html;
+            } catch (e) {
+                folderBody.innerHTML = `<div style="text-align:center; padding:20px; color:#E53935;">خطا: ${e.message}</div>`;
+            }
+        }
+
+        async function selectFileFromServer(filePath) {
+            try {
+                const res = await fetch(`/api/chat/tools/read?filePath=${encodeURIComponent(filePath)}`);
+                const data = await res.json();
+                if (data.success) {
+                    attachedFiles.push({ name: data.fileName, content: data.content });
+                    renderAttachments();
+                    closeFolderModal();
+                    toast(`فایل ${data.fileName} اضافه شد.`);
+                } else {
+                    toast("خطا در خواندن فایل: " + data.error);
+                }
+            } catch (e) { toast("خطای شبکه."); }
+        }
+
+        // ================= Clipboard & Actions =================
         async function copyText(text) {
             try {
-                if (navigator.clipboard && window.isSecureContext) {
-                    await navigator.clipboard.writeText(text);
-                    return true;
-                }
-                const area = document.createElement("textarea");
-                area.value = text;
-                area.setAttribute("readonly", "");
-                area.style.position = "fixed";
-                area.style.top = "-1000px";
-                area.style.opacity = "0";
-                document.body.appendChild(area);
-                area.select();
-                const ok = document.execCommand("copy");
-                area.remove();
-                return ok;
-            }
-            catch (error) {
-                console.error("copy failed:", error);
-                return false;
-            }
+                if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; }
+                const area = document.createElement("textarea"); area.value = text; area.style.position = "fixed"; area.style.opacity = "0"; document.body.appendChild(area); area.select(); const ok = document.execCommand("copy"); area.remove(); return ok;
+            } catch (error) { return false; }
         }
-
         async function shareText(text) {
-            if (navigator.share) {
-                try {
-                    await navigator.share({ text: text });
-                    return;
-                }
-                catch (error) {
-                    if (error && error.name === "AbortError") return;
-                }
-            }
-            const ok = await copyText(text);
-            toast(ok
-                ? "متن کپی شد؛ می‌توانید آن را به اشتراک بگذارید."
-                : "اشتراک‌گذاری در این مرورگر پشتیبانی نمی‌شود.");
+            if (navigator.share) { try { await navigator.share({ text: text }); return; } catch (error) { if (error && error.name === "AbortError") return; } }
+            const ok = await copyText(text); toast(ok ? "متن کپی شد." : "اشتراک‌گذاری پشتیبانی نمی‌شود.");
         }
-
         function flashCopied(button, label) {
-            const original = button.innerHTML;
-            button.classList.add("copied");
-            button.innerHTML =
-                '<i class="fas fa-check"></i><span>' + label + "</span>";
-            setTimeout(function () {
-                button.classList.remove("copied");
-                button.innerHTML = original;
-            }, 1600);
+            const original = button.innerHTML; button.classList.add("copied"); button.innerHTML = '<i class="fas fa-check"></i><span>' + label + "</span>";
+            setTimeout(() => { button.classList.remove("copied"); button.innerHTML = original; }, 1600);
         }
 
         messagesInner.addEventListener("click", async function (event) {
-
             const button = event.target.closest("[data-action]");
             if (!button) return;
-
             const action = button.dataset.action;
-
             if (action === "copy-code") {
-                const block = button.closest(".code-block");
-                if (!block) return;
-                const code = block.querySelector("code");
-                if (!code) return;
-                const ok = await copyText(code.textContent);
-                if (ok) flashCopied(button, "کپی شد");
-                else toast("کپی انجام نشد.");
-                return;
+                const block = button.closest(".code-block"); if (!block) return; const code = block.querySelector("code"); if (!code) return;
+                const ok = await copyText(code.textContent); if (ok) flashCopied(button, "کپی شد"); else toast("کپی انجام نشد."); return;
             }
-
-            const row = button.closest(".msg-row");
-            if (!row) return;
-
-            const raw = row._rawText || "";
-            if (!raw) return;
-
-            if (action === "copy") {
-                const ok = await copyText(raw);
-                if (ok) flashCopied(button, "کپی شد");
-                else toast("کپی انجام نشد.");
-            }
-            else if (action === "share") {
-                await shareText(raw);
-            }
+            const row = button.closest(".msg-row"); if (!row) return; const raw = row._rawText || ""; if (!raw) return;
+            if (action === "copy") { const ok = await copyText(raw); if (ok) flashCopied(button, "کپی شد"); else toast("کپی انجام نشد."); }
+            else if (action === "share") { await shareText(raw); }
         });
+
+        // ================= Scroll & Toast & Init =================
+        function scrollToBottom() { messagesScroll.scrollTo({ top: messagesScroll.scrollHeight, behavior: "smooth" }); }
+        messagesScroll.addEventListener("scroll", () => { const d = messagesScroll.scrollHeight - messagesScroll.scrollTop - messagesScroll.clientHeight; scrollButton.classList.toggle("show", d >= 120); });
+        scrollButton.addEventListener("click", () => scrollToBottom());
 
         let toastTimer = null;
+        function toast(msg) { toastEl.textContent = msg; toastEl.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2400); }
 
-        function toast(message) {
-            toastEl.textContent = message;
-            toastEl.classList.add("show");
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(function () {
-                toastEl.classList.remove("show");
-            }, 2400);
-        }
-
-        function scrollToBottom(smooth) {
-            messagesScroll.scrollTo({
-                top: messagesScroll.scrollHeight,
-                behavior: smooth ? "smooth" : "auto"
-            });
-        }
-
-        messagesScroll.addEventListener("scroll", function () {
-            const distance =
-                messagesScroll.scrollHeight -
-                messagesScroll.scrollTop -
-                messagesScroll.clientHeight;
-            stickToBottom = distance < 120;
-            scrollButton.classList.toggle("show", !stickToBottom);
-        });
-
-        scrollButton.addEventListener("click", function () {
-            stickToBottom = true;
-            scrollToBottom(true);
-        });
-
-        const SUGGESTIONS = [
-            "یک تابع فیبوناچی در پایتون بنویس",
-            "تفاوت let و var در جاوااسکریپت چیست؟",
-            "یک ایمیل رسمی برای درخواست مرخصی بنویس"
-        ];
-
+        const SUGGESTIONS = ["یک تابع فیبوناچی در پایتون بنویس", "تفاوت let و var در جاوااسکریپت چیست؟", "یک ایمیل رسمی برای درخواست مرخصی بنویس"];
         function addGreeting() {
-
-            addBotMessage(
-                "سلام! 👋 من دستیار هوش مصنوعی هستم.\n" +
-                "هر سوالی دارید بپرسید — اگر پاسخ شامل کد باشد، در کادر جداگانه و قابل کپی نمایش داده می‌شود."
-            );
-
-            const wrap = document.createElement("div");
-            wrap.className = "suggestions";
-            wrap.id = "suggestions";
-
+            addBotMessage("سلام! 👋 من دستیار هوش مصنوعی هستم.\nهر سوالی دارید بپرسید. با دکمه‌های + و پوشه می‌توانید فایل ضمیمه کنید.");
+            const wrap = document.createElement("div"); wrap.className = "suggestions"; wrap.id = "suggestions";
             SUGGESTIONS.forEach(function (text) {
-                const chip = document.createElement("button");
-                chip.type = "button";
-                chip.className = "chip";
-                chip.textContent = text;
-                chip.addEventListener("click", function () {
-                    messageInput.value = text;
-                    autoResize();
-                    removeSuggestions();
-                    sendMessage();
-                });
+                const chip = document.createElement("button"); chip.type = "button"; chip.className = "chip"; chip.textContent = text;
+                chip.addEventListener("click", function () { messageInput.value = text; autoResize(); removeSuggestions(); sendMessage(); });
                 wrap.appendChild(chip);
             });
-
             messagesInner.appendChild(wrap);
         }
-
-        function removeSuggestions() {
-            const el = document.getElementById("suggestions");
-            if (el) el.remove();
-        }
+        function removeSuggestions() { const el = document.getElementById("suggestions"); if (el) el.remove(); }
 
         clearButton.addEventListener("click", function () {
-            if (isStreaming) {
-                toast("لطفاً تا پایان پاسخ صبر کنید.");
-                return;
-            }
-            hideTyping();
-            messagesInner.innerHTML = "";
-            currentBotRow = null;
-            currentBotBody = null;
-            currentBotRaw = "";
-            addGreeting();
-            scrollToBottom();
-            messageInput.focus();
+            if (isStreaming) { toast("لطفاً تا پایان پاسخ صبر کنید."); return; }
+            hideTyping(); messagesInner.innerHTML = ""; currentBotRow = null; currentBotBody = null; currentBotRaw = ""; clearAttachments(); addGreeting(); scrollToBottom(); messageInput.focus();
         });
 
-        messageInput.addEventListener("input", autoResize);
-
-        messageInput.addEventListener("keydown", function (event) {
-            if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                if (isStreaming) {
-                    toast("لطفاً تا پایان پاسخ صبر کنید.");
-                    return;
-                }
-                sendMessage();
-            }
-        });
-
-        sendButton.addEventListener("click", sendMessage);
-
-        function getCurrentTime() {
-            const now = new Date();
-            return String(now.getHours()).padStart(2, "0") +
-                ":" +
-                String(now.getMinutes()).padStart(2, "0");
-        }
-
-        function getErrorMessage(error) {
-            if (!error) return "خطای نامشخص";
-            return error.message || String(error);
-        }
+        function getCurrentTime() { const now = new Date(); return String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0"); }
 
         addGreeting();
         startConnection();
-
     </script>
-
 </body>
 </html>

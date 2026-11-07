@@ -16,12 +16,8 @@ public class HomeController : Controller
         _textQueue = textQueue;
         _textRepository = textRepository;
     }
-
-    // ========================= Chat =========================
     [HttpGet("chat")]
     public IActionResult Chat() => View();
-
-    // ========================= Text Analysis =========================
     [HttpGet("text")]
     public IActionResult Text() => View();
 
