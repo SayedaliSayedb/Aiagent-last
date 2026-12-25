@@ -1,4 +1,4 @@
-using Aiagent.Hubs;
+﻿using Aiagent.Hubs;
 using Aiagent.Middleware;
 using Aiagent.Services;
 using Aiagent.Services.Adaptive;
@@ -176,8 +176,10 @@ builder.Services.Configure<KvCachePolicyOptions>(
     builder.Configuration.GetSection(KvCachePolicyOptions.SectionName));
 builder.Services.AddSingleton<KvCachePolicyState>();
 builder.Services.AddSingleton<IKvCacheEvictionPolicy, PriorityKvCachePolicy>();
-builder.Services.Configure<ChunkedPrefillOptions>(
-    builder.Configuration.GetSection(ChunkedPrefillOptions.SectionName));
+builder.Services.AddOptions<ChunkedPrefillOptions>()
+    .Bind(builder.Configuration.GetSection(ChunkedPrefillOptions.SectionName))
+    .Validate(options => options.IsValid(out _), "ChunkedPrefill configuration is invalid.")
+    .ValidateOnStart();
 builder.Services.AddSingleton<ChunkedPrefillState>();
 builder.Services.AddSingleton<LoadTestService>();
 builder.Services.Configure<PrefixSharingOptions>(

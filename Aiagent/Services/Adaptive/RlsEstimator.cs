@@ -9,7 +9,9 @@ public sealed class RlsEstimator
     private readonly double[] _theta;
     private long _updateCount;
     private double _residualEwma;
+    private double _residualVarianceEwma;
     private bool _hasResidual;
+    private bool _hasResidualVariance;
     private int _minConcurrency = int.MaxValue;
     private int _maxConcurrency = int.MinValue;
 
@@ -48,6 +50,7 @@ public sealed class RlsEstimator
         {
             var predicted = Dot(_theta, features);
             var residual = observation - predicted;
+            if (!double.IsFinite(predicted) || !double.IsFinite(residual)) return false;
             var px = new double[_dimensions];
             for (var i = 0; i < _dimensions; i++)
                 for (var j = 0; j < _dimensions; j++)
@@ -90,6 +93,13 @@ public sealed class RlsEstimator
             }
 
             _residualEwma = _hasResidual ? 0.9 * _residualEwma + 0.1 * Math.Abs(residual) : Math.Abs(residual);
+            if (_updateCount >= 2)
+            {
+                _residualVarianceEwma = _hasResidualVariance
+                    ? 0.9 * _residualVarianceEwma + 0.1 * residual * residual
+                    : residual * residual;
+                _hasResidualVariance = true;
+            }
             _hasResidual = true;
             _updateCount++;
             _minConcurrency = Math.Min(_minConcurrency, observedConcurrency);
@@ -103,7 +113,7 @@ public sealed class RlsEstimator
         }
     }
 
-    public bool TryPredict(double[] features, out double prediction)
+    public bool TryPredict(double[] features, out double prediction, bool allowNegative = false)
     {
         prediction = 0;
         if (features is null || features.Length != _dimensions || features.Any(v => !double.IsFinite(v)))
@@ -112,7 +122,41 @@ public sealed class RlsEstimator
         {
             if (_updateCount < 2) return false;
             prediction = Dot(_theta, features);
-            return double.IsFinite(prediction) && prediction >= 0;
+            return double.IsFinite(prediction) && (allowNegative || prediction >= 0);
+        }
+    }
+
+    public bool TryPredictWithUncertainty(
+        double[] features,
+        out double prediction,
+        out double standardDeviation,
+        bool allowNegative = false)
+    {
+        prediction = 0;
+        standardDeviation = double.PositiveInfinity;
+        if (features is null || features.Length != _dimensions || features.Any(v => !double.IsFinite(v)))
+            return false;
+
+        lock (_gate)
+        {
+            if (_updateCount < 3 || !_hasResidualVariance) return false;
+
+            prediction = Dot(_theta, features);
+            if (!double.IsFinite(prediction) || (!allowNegative && prediction < 0))
+                return false;
+
+            var leverage = 0.0;
+            for (var i = 0; i < _dimensions; i++)
+                for (var j = 0; j < _dimensions; j++)
+                    leverage += features[i] * _covariance[i, j] * features[j];
+
+            if (!double.IsFinite(leverage)) return false;
+
+            // Approximate predictive spread: residual variance times (1 + parameter leverage).
+            // This is a conservative engineering estimate, not a calibrated statistical confidence interval.
+            var predictiveVariance = _residualVarianceEwma * (1.0 + Math.Max(0.0, leverage));
+            standardDeviation = Math.Sqrt(Math.Max(0.0, predictiveVariance));
+            return double.IsFinite(standardDeviation);
         }
     }
 

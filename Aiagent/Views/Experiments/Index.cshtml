@@ -1,4 +1,4 @@
-﻿@{
+@{
     ViewData["Title"] = "آزمون مقایسه‌ای A/B/C";
     Layout = null;
 }
@@ -6,463 +6,1050 @@
 <html lang="fa" dir="rtl">
 <head>
     <meta charset="UTF-8" />
-    <title>آزمون مقایسه‌ای | سامانه هوش مصنوعی</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b1220" />
+    <title>آزمون مقایسه‌ای A/B/C | سامانه هوش مصنوعی</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <style>
         :root {
-            --bg: #0B2B31;
-            --panel: rgba(255,255,255,.05);
-            --border: rgba(255,255,255,.1);
-            --accent: #26C6DA;
-            --text: #EAFBFF;
-            --muted: #7A959B;
+            color-scheme: dark;
+            --page: #0b1220;
+            --page-soft: #101a2b;
+            --surface: #121f32;
+            --surface-raised: #17263b;
+            --surface-soft: #1b2c43;
+            --border: rgba(166, 190, 218, .13);
+            --border-strong: rgba(166, 190, 218, .22);
+            --text: #edf4fc;
+            --muted: #91a4ba;
+            --muted-strong: #b6c4d5;
+            --primary: #35c6d3;
+            --primary-deep: #1398ab;
+            --primary-soft: rgba(53, 198, 211, .12);
+            --success: #42d49a;
+            --success-soft: rgba(66, 212, 154, .12);
+            --danger: #ff7185;
+            --danger-soft: rgba(255, 113, 133, .12);
+            --warning: #ffbd5b;
+            --warning-soft: rgba(255, 189, 91, .12);
+            --violet: #b69aff;
+            --violet-soft: rgba(182, 154, 255, .12);
+            --radius: 18px;
+            --shadow: 0 14px 40px rgba(0, 0, 0, .18);
         }
 
+        * { box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
         body {
             margin: 0;
-            font-family: 'Vazirmatn', sans-serif;
-            background: var(--bg);
+            min-height: 100vh;
+            padding-bottom: 48px;
             color: var(--text);
+            background:
+                radial-gradient(ellipse at 12% 0%, rgba(19, 152, 171, .13), transparent 34%),
+                radial-gradient(ellipse at 92% 18%, rgba(70, 105, 165, .11), transparent 30%),
+                var(--page);
+            font-family: "Vazirmatn", Tahoma, sans-serif;
+            line-height: 1.65;
         }
+        button, input { font: inherit; }
+        button { -webkit-tap-highlight-color: transparent; }
 
         .topbar {
-            background: rgba(255,255,255,.04);
-            border-bottom: 1px solid var(--border);
-            padding: 14px 28px;
+            position: sticky;
+            z-index: 20;
+            top: 0;
             display: flex;
-            justify-content: space-between;
             align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            min-height: 76px;
+            padding: 12px clamp(16px, 3vw, 42px);
+            border-bottom: 1px solid var(--border);
+            background: rgba(11, 18, 32, .88);
+            backdrop-filter: blur(18px);
         }
-
-            .topbar a {
-                color: #9BE7F0;
-                text-decoration: none;
-                margin-left: 15px;
-                font-size: 13px;
-            }
-
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 24px;
+        .brand { display: flex; align-items: center; gap: 13px; min-width: 0; }
+        .brand-mark {
+            display: grid;
+            flex: 0 0 42px;
+            width: 42px;
+            height: 42px;
+            place-items: center;
+            border: 1px solid rgba(53, 198, 211, .28);
+            border-radius: 14px;
+            color: var(--primary);
+            background: linear-gradient(145deg, rgba(53, 198, 211, .18), rgba(19, 152, 171, .06));
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+            font-size: 18px;
         }
+        .brand-copy { min-width: 0; }
+        .brand-copy h1 { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: -.2px; }
+        .brand-copy p { margin: 2px 0 0; color: var(--muted); font-size: 11px; }
+        .topbar-actions { display: flex; align-items: center; gap: 9px; }
+        .nav-link {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-height: 39px;
+            padding: 7px 13px;
+            border: 1px solid var(--border);
+            border-radius: 11px;
+            color: var(--muted-strong);
+            background: rgba(255,255,255,.035);
+            text-decoration: none;
+            font-size: 12px;
+            font-weight: 600;
+            transition: .2s ease;
+            white-space: nowrap;
+        }
+        .nav-link:hover { border-color: rgba(53, 198, 211, .4); color: var(--primary); background: var(--primary-soft); }
+
+        .container { width: min(1540px, 100%); margin: 0 auto; padding: 28px clamp(14px, 2.5vw, 36px) 0; }
+        .page-intro { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin: 3px 0 22px; }
+        .eyebrow { display: inline-flex; align-items: center; gap: 7px; color: var(--primary); font-size: 11px; font-weight: 700; }
+        .page-intro h2 { margin: 6px 0 4px; font-size: clamp(21px, 2.2vw, 28px); line-height: 1.4; font-weight: 800; letter-spacing: -.5px; }
+        .page-intro p { max-width: 760px; margin: 0; color: var(--muted); font-size: 12px; }
+        .intro-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            flex: 0 0 auto;
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            color: var(--muted-strong);
+            background: rgba(255,255,255,.035);
+            font-size: 11px;
+        }
+        .intro-chip i { color: var(--success); }
 
         .card {
-            background: var(--panel);
+            min-width: 0;
+            margin-bottom: 18px;
+            padding: clamp(16px, 2vw, 23px);
             border: 1px solid var(--border);
-            border-radius: 16px;
-            padding: 24px;
-            margin-bottom: 20px;
+            border-radius: var(--radius);
+            background: linear-gradient(145deg, rgba(23, 38, 59, .96), rgba(17, 30, 48, .96));
+            box-shadow: var(--shadow);
         }
-
-        .form-grid {
+        .card-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            margin-bottom: 18px;
+        }
+        .card-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .card-title-icon {
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 16px;
-            margin-bottom: 20px;
+            flex: 0 0 36px;
+            width: 36px;
+            height: 36px;
+            place-items: center;
+            border: 1px solid rgba(53, 198, 211, .2);
+            border-radius: 11px;
+            color: var(--primary);
+            background: var(--primary-soft);
         }
+        .card-title h3 { margin: 0; color: var(--text); font-size: 14px; font-weight: 800; }
+        .card-subtitle { margin: 2px 0 0; color: var(--muted); font-size: 11px; }
+        .section-kicker { color: var(--muted); font-size: 11px; white-space: nowrap; }
 
-        label {
-            display: block;
-            font-size: 12px;
-            color: var(--muted);
-            margin-bottom: 8px;
-        }
-
-        input {
+        .form-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; margin-bottom: 17px; }
+        .field { min-width: 0; }
+        .field label { display: block; margin: 0 0 7px; color: var(--muted-strong); font-size: 11px; font-weight: 600; }
+        .field-hint { display: block; margin-top: 6px; color: var(--muted); font-size: 10px; line-height: 1.6; }
+        input[type=number] {
             width: 100%;
-            padding: 10px;
-            border-radius: 8px;
-            border: 1px solid var(--border);
-            background: rgba(0,0,0,.2);
-            color: #fff;
+            min-height: 45px;
+            padding: 10px 13px;
+            border: 1px solid var(--border-strong);
+            border-radius: 11px;
+            outline: none;
+            color: var(--text);
+            background: rgba(7, 14, 25, .48);
             font-family: inherit;
-        }
-
-        .btn {
-            padding: 12px 24px;
-            border-radius: 10px;
-            border: 0;
-            background: linear-gradient(135deg, #26C6DA, #00838F);
-            color: #fff;
-            font-family: inherit;
-            font-weight: 600;
-            cursor: pointer;
-        }
-
-            .btn:disabled {
-                opacity: .5;
-                cursor: wait;
-            }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 14px;
-            margin-top: 20px;
-        }
-
-        th, td {
-            padding: 12px;
-            text-align: right;
-            border-bottom: 1px solid var(--border);
-        }
-
-        th {
-            color: var(--muted);
-            font-weight: 500;
-            font-size: 12px;
-        }
-
-        td.num {
-            direction: ltr;
-            text-align: left;
+            font-size: 13px;
             font-variant-numeric: tabular-nums;
+            transition: border-color .2s ease, box-shadow .2s ease;
+        }
+        input[type=number]:hover { border-color: rgba(53, 198, 211, .35); }
+        input[type=number]:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(53, 198, 211, .12); }
+        input[type=number]:disabled { opacity: .58; cursor: not-allowed; }
+
+        .settings-note {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            margin: 2px 0 18px;
+            padding: 11px 13px;
+            border: 1px solid rgba(53, 198, 211, .15);
+            border-radius: 12px;
+            color: var(--muted-strong);
+            background: rgba(53, 198, 211, .055);
+            font-size: 11px;
+        }
+        .settings-note i { margin-top: 3px; color: var(--primary); }
+        .settings-note p { margin: 0; }
+        .actions-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+        .btn-primary {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            min-height: 45px;
+            padding: 10px 20px;
+            border: 1px solid rgba(53, 198, 211, .32);
+            border-radius: 12px;
+            color: #06151d;
+            background: linear-gradient(135deg, #55dce4, #20aabb);
+            box-shadow: 0 8px 22px rgba(32, 170, 187, .18);
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: transform .18s ease, box-shadow .18s ease, opacity .18s ease;
+        }
+        .btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 11px 26px rgba(32, 170, 187, .25); }
+        .btn-primary:disabled { opacity: .55; cursor: wait; transform: none; }
+        .status-msg { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; color: var(--muted); font-size: 11px; }
+        .status-msg.error { color: var(--danger); }
+        .status-msg.ok { color: var(--success); }
+        .status-msg.loading { color: var(--warning); }
+        .status-msg:empty { display: none; }
+        .error-box {
+            display: none;
+            margin-top: 14px;
+            padding: 12px 14px;
+            border: 1px solid rgba(255, 113, 133, .28);
+            border-radius: 12px;
+            color: #ffc0ca;
+            background: var(--danger-soft);
+            font-size: 11px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
         }
 
-        .scenario-fixed { color: #FFB020; }
-        .scenario-threshold { color: #AB47BC; }
-        .scenario-adaptive {
-            color: #66BB6A;
-            font-weight: bold;
-            background: rgba(102,187,106,.08);
-        }
-
-        .chart-box {
-            height: 320px;
-            position: relative;
-            margin-top: 20px;
-        }
-
+        #progressCard { display: none; }
+        .progress-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 11px; }
+        #progressLabel { color: var(--muted-strong); font-size: 12px; font-weight: 600; }
         .live-badge {
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            padding: 4px 10px;
-            border-radius: 999px;
-            font-size: 11.5px;
+            gap: 7px;
+            padding: 6px 10px;
             border: 1px solid var(--border);
-            color: var(--muted);
+            border-radius: 999px;
+            color: var(--muted-strong);
+            background: rgba(255,255,255,.035);
+            font-size: 10px;
+            white-space: nowrap;
         }
+        .live-badge .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 4px rgba(66, 212, 154, .1); }
+        .live-badge.is-failed .dot { background: var(--danger); box-shadow: 0 0 0 4px rgba(255, 113, 133, .1); }
+        .progress-track { height: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,.04); border-radius: 999px; background: rgba(4, 10, 18, .65); }
+        #progressBar { width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #20aabb, #55dce4); box-shadow: 0 0 16px rgba(53, 198, 211, .25); transition: width .4s ease; }
+        .scenario-list { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 15px; }
+        .scenario-step { display: inline-flex; align-items: center; gap: 8px; padding: 7px 11px; border: 1px solid var(--border); border-radius: 10px; color: var(--muted); background: rgba(255,255,255,.025); font-size: 11px; }
+        .scenario-step.done { border-color: rgba(66, 212, 154, .23); color: var(--success); background: var(--success-soft); }
+        .scenario-step.current { border-color: rgba(255, 189, 91, .27); color: var(--warning); background: var(--warning-soft); }
 
-        .live-badge .dot {
-            width: 7px; height: 7px; border-radius: 50%;
-            background: #66BB6A;
-            animation: pulse 2s infinite;
+        #resultsCard { display: none; }
+        .results-heading { align-items: flex-start; }
+        .scenario-legend { display: flex; flex-wrap: wrap; gap: 8px; }
+        .legend-item { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted-strong); font-size: 10px; white-space: nowrap; }
+        .legend-dot { width: 7px; height: 7px; border-radius: 50%; }
+        .legend-dot.fixed { background: var(--warning); }
+        .legend-dot.threshold { background: var(--violet); }
+        .legend-dot.adaptive { background: var(--success); }
+
+        .summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; margin: 3px 0 20px; }
+        .summary-card {
+            position: relative;
+            min-width: 0;
+            overflow: hidden;
+            padding: 15px 16px;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            background: linear-gradient(145deg, rgba(255,255,255,.045), rgba(255,255,255,.015));
         }
+        .summary-card::after { position: absolute; top: -25px; left: -22px; width: 82px; height: 82px; border-radius: 50%; background: var(--glow, rgba(53,198,211,.08)); content: ""; filter: blur(2px); }
+        .summary-label { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 10px; }
+        .summary-label i { color: var(--tone, var(--primary)); }
+        .summary-value { position: relative; z-index: 1; display: block; margin-top: 7px; color: var(--text); font-size: clamp(20px, 2.4vw, 27px); font-weight: 800; line-height: 1.35; font-variant-numeric: tabular-nums; direction: ltr; text-align: right; }
+        .summary-caption { position: relative; z-index: 1; display: block; margin-top: 3px; color: var(--muted); font-size: 10px; }
+        .summary-card.goodput { --tone: var(--primary); --glow: rgba(53,198,211,.09); }
+        .summary-card.latency { --tone: var(--warning); --glow: rgba(255,189,91,.08); }
+        .summary-card.slo { --tone: var(--success); --glow: rgba(66,212,154,.08); }
 
-        @@keyframes pulse { 50% { opacity: .4; } }
+        .table-section { min-width: 0; margin-top: 5px; }
+        .subsection-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+        .subsection-head h4 { margin: 0; color: var(--text); font-size: 12px; font-weight: 800; }
+        .subsection-head span { color: var(--muted); font-size: 10px; }
+        .table-wrap { width: 100%; overflow: auto; border: 1px solid var(--border); border-radius: 13px; background: rgba(5, 12, 22, .28); scrollbar-color: #38536d transparent; scrollbar-width: thin; }
+        table { width: 100%; min-width: 930px; border-collapse: separate; border-spacing: 0; font-size: 11px; }
+        thead th { position: sticky; z-index: 2; top: 0; padding: 13px 12px; border-bottom: 1px solid var(--border-strong); color: var(--muted-strong); background: #192a40; text-align: right; font-size: 10px; font-weight: 700; white-space: nowrap; }
+        tbody td { padding: 14px 12px; border-bottom: 1px solid rgba(166, 190, 218, .09); color: var(--muted-strong); white-space: nowrap; }
+        tbody tr:last-child td { border-bottom: 0; }
+        tbody tr { background: rgba(255,255,255,.008); transition: background .18s ease; }
+        tbody tr:hover { background: rgba(255,255,255,.035); }
+        td.num { direction: ltr; text-align: right; font-variant-numeric: tabular-nums; }
+        .scenario-cell { display: inline-flex; align-items: center; gap: 8px; color: var(--text); font-weight: 800; }
+        .scenario-mark { width: 8px; height: 8px; border-radius: 50%; }
+        .scenario-mark.fixed { background: var(--warning); }
+        .scenario-mark.threshold { background: var(--violet); }
+        .scenario-mark.adaptive { background: var(--success); }
+        .adaptive-row td:first-child { color: var(--success); }
+        .failed-value { color: var(--danger); }
+        .table-footnote { display: flex; align-items: flex-start; gap: 7px; margin: 9px 2px 0; color: var(--muted); font-size: 10px; }
+        .table-footnote i { margin-top: 3px; color: var(--primary); }
 
-        .status-msg {
-            margin-right: 15px;
-            font-size: 13px;
-            color: var(--accent);
+        .charts-heading { margin: 25px 0 11px; }
+        .charts-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+        .chart-panel { min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: rgba(6, 14, 25, .31); }
+        .chart-panel.wide { grid-column: 1 / -1; }
+        .chart-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 11px; }
+        .chart-panel-head h4 { margin: 0; color: var(--text); font-size: 12px; font-weight: 800; }
+        .chart-panel-head span { color: var(--muted); font-size: 10px; }
+        .chart-box { position: relative; width: 100%; height: 285px; }
+        .chart-panel.wide .chart-box { height: 310px; }
+        .chart-fallback { display: none; margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--border-strong); border-radius: 10px; color: var(--muted); font-size: 11px; }
+        .results-note { display: flex; align-items: flex-start; gap: 9px; margin-top: 15px; padding: 11px 13px; border: 1px solid var(--border); border-radius: 12px; color: var(--muted); background: rgba(255,255,255,.025); font-size: 10px; }
+        .results-note i { margin-top: 3px; color: var(--primary); }
+        .empty-value { color: var(--muted); }
+
+        @@keyframes softPulse { 50% { opacity: .45; } }
+        .is-pulsing { animation: softPulse 1.4s ease-in-out infinite; }
+        @@media (max-width: 1050px) {
+            .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
-
-        .status-msg.error { color: #E53935; }
-        .status-msg.ok { color: #66BB6A; }
-
-        .error-box {
-            background: rgba(229,57,53,.1);
-            border: 1px solid rgba(229,57,53,.3);
-            border-radius: 8px;
-            padding: 12px;
-            margin-top: 12px;
-            font-size: 13px;
-            color: #FFCDD2;
+        @@media (max-width: 760px) {
+            body { padding-bottom: 24px; }
+            .topbar { position: relative; align-items: flex-start; flex-direction: column; gap: 12px; padding: 13px 16px; }
+            .topbar-actions { width: 100%; overflow-x: auto; padding-bottom: 2px; }
+            .nav-link { flex: 0 0 auto; }
+            .container { padding: 21px 12px 0; }
+            .page-intro { align-items: flex-start; flex-direction: column; gap: 12px; margin-bottom: 16px; }
+            .intro-chip { align-self: flex-start; }
+            .card { margin-bottom: 13px; border-radius: 15px; }
+            .card-head { align-items: flex-start; }
+            .summary-grid { grid-template-columns: 1fr; gap: 9px; }
+            .summary-card { padding: 13px 14px; }
+            .summary-value { font-size: 23px; }
+            .charts-grid { grid-template-columns: 1fr; }
+            .chart-panel.wide { grid-column: auto; }
+            .chart-box, .chart-panel.wide .chart-box { height: 260px; }
+            .scenario-legend { justify-content: flex-start; }
+        }
+        @@media (max-width: 480px) {
+            .brand-copy h1 { font-size: 13px; }
+            .brand-copy p { font-size: 10px; }
+            .form-grid { grid-template-columns: 1fr; gap: 12px; }
+            .settings-note { font-size: 10px; }
+            .actions-row { align-items: stretch; flex-direction: column; }
+            .btn-primary { width: 100%; }
+            .status-msg { min-height: 20px; }
+            .progress-top { align-items: flex-start; flex-direction: column; }
+            .charts-heading { margin-top: 19px; }
+            .chart-panel { padding: 12px; }
+            .chart-box, .chart-panel.wide .chart-box { height: 235px; }
+        }
+        @@media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
         }
     </style>
 </head>
 <body>
-    <div class="topbar">
-        <h1><i class="fas fa-balance-scale"></i> آزمون مقایسه‌ای A/B/C</h1>
-        <div>
-            <a href="/adaptive"><i class="fas fa-sliders-h"></i> کنترل‌گر</a>
-            <a href="/dashboard"><i class="fas fa-chart-line"></i> داشبورد</a>
-            <a href="/experiments/recent" id="recentLink"><i class="fas fa-clock-rotate-left"></i> اجراهای اخیر</a>
+    <header class="topbar">
+        <div class="brand">
+            <div class="brand-mark"><i class="fa-solid fa-scale-balanced"></i></div>
+            <div class="brand-copy">
+                <h1>سامانه ارزیابی مدل‌های هوش مصنوعی</h1>
+                <p>آزمایش کنترل‌شده و مقایسه سناریوهای کنترلی</p>
+            </div>
         </div>
-    </div>
+        <nav class="topbar-actions" aria-label="ناوبری اصلی">
+            <a class="nav-link" href="/adaptive"><i class="fa-solid fa-sliders"></i> کنترل‌گر تطبیقی</a>
+            <a class="nav-link" href="/dashboard"><i class="fa-solid fa-chart-line"></i> داشبورد</a>
+            <a class="nav-link" href="/experiments/recent" id="recentLink"><i class="fa-solid fa-clock-rotate-left"></i> اجراهای اخیر</a>
+        </nav>
+    </header>
 
-    <div class="container">
-        <div class="card">
-            <h3>تنظیمات آزمون</h3>
-            <p style="color:var(--muted); font-size:12px; margin-bottom:15px;">
-                این آزمون سه سناریو (Fixed, Threshold, Adaptive) را با بار یکسان اجرا می‌کند.
-                درصد Warmup از ابتدای هر سناریو حذف می‌شود تا اثر گرم شدن سیستم بر نتایج نهایی از بین برود.
-            </p>
+    <main class="container">
+        <section class="page-intro">
+            <div>
+                <span class="eyebrow"><i class="fa-solid fa-flask"></i> آزمایش عملکرد · مقایسه سه سناریو</span>
+                <h2>آزمون مقایسه‌ای A/B/C</h2>
+                <p>سه سیاست Fixed، Threshold و Adaptive را تحت بار یکسان اجرا کنید و شاخص‌های کارایی، تأخیر و کیفیت سرویس را در یک گزارش یکپارچه مقایسه کنید.</p>
+            </div>
+            <div class="intro-chip"><i class="fa-solid fa-shield-halved"></i> اجرای کنترل‌شده و قابل مقایسه</div>
+        </section>
+
+        <section class="card" aria-labelledby="settingsTitle">
+            <div class="card-head">
+                <div class="card-title">
+                    <div class="card-title-icon"><i class="fa-solid fa-sliders"></i></div>
+                    <div>
+                        <h3 id="settingsTitle">تنظیمات اجرای آزمون</h3>
+                        <p class="card-subtitle">پارامترهای بار را پیش از شروع مشخص کنید.</p>
+                    </div>
+                </div>
+                <span class="section-kicker">مرحله ۱ از ۲ · پیکربندی</span>
+            </div>
+
             <div class="form-grid">
-                <div>
-                    <label>هم‌زمانی (Concurrency)</label>
-                    <input type="number" id="concurrency" value="3" min="2" max="10" />
+                <div class="field">
+                    <label for="concurrency">هم‌زمانی (Concurrency)</label>
+                    <input type="number" id="concurrency" value="3" min="2" max="10" step="1" inputmode="numeric" />
+                    <span class="field-hint">تعداد کاربران یا درخواست‌های هم‌زمان · ۲ تا ۱۰</span>
                 </div>
-                <div>
-                    <label>درخواست به ازای هر کاربر</label>
-                    <input type="number" id="perUser" value="5" min="2" max="50" />
+                <div class="field">
+                    <label for="perUser">درخواست به‌ازای هر کاربر</label>
+                    <input type="number" id="perUser" value="5" min="2" max="50" step="1" inputmode="numeric" />
+                    <span class="field-hint">تعداد درخواست هر کاربر · ۲ تا ۵۰</span>
                 </div>
-                <div>
-                    <label>Target ثابت (سناریو Fixed)</label>
-                    <input type="number" id="fixedTarget" value="3" min="1" max="8" />
+                <div class="field">
+                    <label for="fixedTarget">Target ثابت (سناریوی Fixed)</label>
+                    <input type="number" id="fixedTarget" value="3" min="1" max="8" step="1" inputmode="numeric" />
+                    <span class="field-hint">مقدار هدف کنترل ثابت · ۱ تا ۸</span>
                 </div>
-                <div>
-                    <label>مدت Warmup (%)</label>
-                    <input type="number" id="warmup" value="0.20" step="0.05" min="0" max="0.5" />
+                <div class="field">
+                    <label for="warmup">سهم Warmup</label>
+                    <input type="number" id="warmup" value="0.20" min="0" max="0.5" step="0.05" inputmode="decimal" />
+                    <span class="field-hint">به‌صورت کسر از کل درخواست‌ها · ۰ تا ۰٫۵</span>
                 </div>
             </div>
-            <button class="btn" id="btnStart"><i class="fas fa-play"></i> شروع آزمون علمی</button>
-            <span id="statusMsg" class="status-msg"></span>
-            <div id="errorBox" class="error-box" style="display:none;"></div>
-        </div>
 
-        <div class="card" id="progressCard" style="display:none;">
-            <h3><i class="fas fa-hourglass-half"></i> پیشرفت آزمون</h3>
-            <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:13px;">
+            <div class="settings-note">
+                <i class="fa-solid fa-circle-info"></i>
+                <p>هر سه سناریو با بار یکسان اجرا می‌شوند. سهم Warmup از ابتدای هر سناریو کنار گذاشته می‌شود تا اثر گرم‌شدن اولیه سیستم در محاسبه نتایج نهایی وارد نشود.</p>
+            </div>
+
+            <div class="actions-row">
+                <button type="button" class="btn-primary" id="btnStart"><i class="fa-solid fa-play"></i><span>شروع آزمون مقایسه‌ای</span></button>
+                <span id="statusMsg" class="status-msg" role="status" aria-live="polite"></span>
+            </div>
+            <div id="errorBox" class="error-box" role="alert"></div>
+        </section>
+
+        <section class="card" id="progressCard" aria-labelledby="progressTitle" aria-live="polite">
+            <div class="card-head">
+                <div class="card-title">
+                    <div class="card-title-icon"><i class="fa-solid fa-hourglass-half"></i></div>
+                    <div>
+                        <h3 id="progressTitle">پیشرفت آزمون</h3>
+                        <p class="card-subtitle">وضعیت اجرای سناریوها به‌صورت زنده به‌روزرسانی می‌شود.</p>
+                    </div>
+                </div>
+                <span class="section-kicker">مرحله ۲ از ۲ · اجرا</span>
+            </div>
+            <div class="progress-top">
                 <span id="progressLabel">در حال آماده‌سازی...</span>
-                <span class="live-badge"><span class="dot"></span><span id="liveLabel">در حال اجرا</span></span>
+                <span class="live-badge" id="liveBadge"><span class="dot"></span><span id="liveLabel">در حال اجرا</span></span>
             </div>
-            <div style="height:10px; background:rgba(0,0,0,.3); border-radius:5px; overflow:hidden;">
-                <div id="progressBar" style="height:100%; width:0%; background:linear-gradient(90deg,#26C6DA,#00838F); transition: width .4s;"></div>
+            <div class="progress-track" role="progressbar" aria-label="پیشرفت آزمون" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack">
+                <div id="progressBar"></div>
             </div>
-            <div id="scenarioList" style="margin-top:14px; display:flex; gap:8px; flex-wrap:wrap;"></div>
-        </div>
+            <div id="scenarioList" class="scenario-list"></div>
+        </section>
 
-        <div class="card" id="resultsCard" style="display:none;">
-            <h3><i class="fas fa-table"></i> نتایج مقایسه‌ای</h3>
-            <table>
-                <thead>
-                    <tr>
-                        <th>سناریو</th>
-                        <th>نمونه‌ها</th>
-                        <th>TTFT P95 (ms)</th>
-                        <th>TPOT P95 (ms)</th>
-                        <th>Goodput (req/s)</th>
-                        <th>نرخ SLO (%)</th>
-                        <th>تغییرات کنترلی</th>
-                        <th>خطا</th>
-                    </tr>
-                </thead>
-                <tbody id="tableBody"></tbody>
-            </table>
-            <div class="chart-box"><canvas id="compChart"></canvas></div>
-        </div>
-    </div>
+        <section class="card" id="resultsCard" aria-labelledby="resultsTitle">
+            <div class="card-head results-heading">
+                <div class="card-title">
+                    <div class="card-title-icon"><i class="fa-solid fa-chart-column"></i></div>
+                    <div>
+                        <h3 id="resultsTitle">گزارش نهایی مقایسه</h3>
+                        <p class="card-subtitle">مقایسه خروجی سه سناریو بر اساس شاخص‌های ثبت‌شده.</p>
+                    </div>
+                </div>
+                <div class="scenario-legend" aria-label="راهنمای سناریوها">
+                    <span class="legend-item"><span class="legend-dot fixed"></span>Fixed</span>
+                    <span class="legend-item"><span class="legend-dot threshold"></span>Threshold</span>
+                    <span class="legend-item"><span class="legend-dot adaptive"></span>Adaptive</span>
+                </div>
+            </div>
+
+            <div class="summary-grid" aria-label="خلاصه شاخص‌های برتر">
+                <article class="summary-card goodput">
+                    <span class="summary-label"><i class="fa-solid fa-gauge-high"></i> بیشترین Goodput</span>
+                    <strong class="summary-value" id="summaryGoodput">—</strong>
+                    <span class="summary-caption" id="summaryGoodputScenario">نرخ درخواست موفق در ثانیه</span>
+                </article>
+                <article class="summary-card latency">
+                    <span class="summary-label"><i class="fa-solid fa-stopwatch"></i> کمترین TTFT P95</span>
+                    <strong class="summary-value" id="summaryLatency">—</strong>
+                    <span class="summary-caption" id="summaryLatencyScenario">زمان تا اولین توکن · میلی‌ثانیه</span>
+                </article>
+                <article class="summary-card slo">
+                    <span class="summary-label"><i class="fa-solid fa-shield-halved"></i> بیشترین نرخ SLO</span>
+                    <strong class="summary-value" id="summarySlo">—</strong>
+                    <span class="summary-caption" id="summarySloScenario">درصد درخواست‌های منطبق با SLO</span>
+                </article>
+            </div>
+
+            <div class="table-section">
+                <div class="subsection-head">
+                    <h4>جدول نتایج نهایی</h4>
+                    <span>برای مشاهده همه ستون‌ها در موبایل، جدول را افقی پیمایش کنید.</span>
+                </div>
+                <div class="table-wrap" role="region" aria-label="جدول نتایج مقایسه‌ای" tabindex="0">
+                    <table id="resultTable">
+                        <thead>
+                            <tr>
+                                <th scope="col">سناریو</th>
+                                <th scope="col">نمونه‌های اندازه‌گیری‌شده / کل</th>
+                                <th scope="col">TTFT P95 (ms)</th>
+                                <th scope="col">TPOT P95 (ms)</th>
+                                <th scope="col">Goodput (req/s)</th>
+                                <th scope="col">نرخ SLO (%)</th>
+                                <th scope="col">تغییرات کنترلی</th>
+                                <th scope="col">درخواست‌های ناموفق</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody"></tbody>
+                    </table>
+                </div>
+                <p class="table-footnote"><i class="fa-solid fa-circle-info"></i><span>مقادیر تأخیر بر حسب میلی‌ثانیه هستند. خط تیره به معنی نبود مقدار معتبر در خروجی همان سناریو است.</span></p>
+            </div>
+
+            <div class="charts-heading subsection-head">
+                <h4>نمودارهای تحلیلی</h4>
+                <span>هر شاخص در مقیاس مستقل نمایش داده شده است.</span>
+            </div>
+            <div class="charts-grid">
+                <article class="chart-panel">
+                    <div class="chart-panel-head">
+                        <h4><i class="fa-solid fa-gauge-high" style="color:var(--primary)"></i> مقایسه Goodput</h4>
+                        <span>درخواست بر ثانیه</span>
+                    </div>
+                    <div class="chart-box"><canvas id="compChart" role="img" aria-label="نمودار مقایسه نرخ خروجی سناریوها"></canvas></div>
+                    <div class="chart-fallback" id="goodputChartFallback">کتابخانه نمودار بارگذاری نشد؛ مقادیر این شاخص در جدول بالا قابل مشاهده است.</div>
+                </article>
+                <article class="chart-panel">
+                    <div class="chart-panel-head">
+                        <h4><i class="fa-solid fa-stopwatch" style="color:var(--warning)"></i> مقایسه تأخیرها</h4>
+                        <span>صدک ۹۵ · میلی‌ثانیه</span>
+                    </div>
+                    <div class="chart-box"><canvas id="latencyChart" role="img" aria-label="نمودار مقایسه تأخیرهای TTFT و TPOT"></canvas></div>
+                    <div class="chart-fallback" id="latencyChartFallback">نمودار تأخیر در دسترس نیست؛ داده‌ها در جدول بالا قرار دارند.</div>
+                </article>
+                <article class="chart-panel wide">
+                    <div class="chart-panel-head">
+                        <h4><i class="fa-solid fa-shield-halved" style="color:var(--success)"></i> مقایسه نرخ رعایت SLO</h4>
+                        <span>درصد</span>
+                    </div>
+                    <div class="chart-box"><canvas id="sloChart" role="img" aria-label="نمودار مقایسه نرخ رعایت SLO"></canvas></div>
+                    <div class="chart-fallback" id="sloChartFallback">نمودار SLO در دسترس نیست؛ داده‌ها در جدول بالا قرار دارند.</div>
+                </article>
+            </div>
+
+            <div class="results-note">
+                <i class="fa-solid fa-lightbulb"></i>
+                <span>برای تفسیر منصفانه نتایج، Goodput بیشتر و تأخیر کمتر معمولاً مطلوب‌تر است. نرخ SLO نیز باید در کنار تعداد نمونه‌ها و درخواست‌های ناموفق بررسی شود؛ یک شاخص به‌تنهایی برای انتخاب سناریوی برتر کافی نیست.</span>
+            </div>
+        </section>
+    </main>
 
     <script>
         "use strict";
 
         let currentRunId = null;
         let pollTimer = null;
-        let chart = null;
         let pollStartTime = null;
-
+        let isPolling = false;
+        const charts = { goodput: null, latency: null, slo: null };
         const MAX_POLL_MINUTES = 30;
+        const POLL_INTERVAL_MS = 2000;
+        const SCENARIOS = ["Fixed", "Threshold", "Adaptive"];
 
-        document.getElementById('btnStart').addEventListener('click', async () => {
-            const body = {
-                concurrency: parseInt(document.getElementById('concurrency').value),
-                requestsPerUser: parseInt(document.getElementById('perUser').value),
-                fixedTarget: parseInt(document.getElementById('fixedTarget').value),
-                warmupFraction: parseFloat(document.getElementById('warmup').value),
-                timeoutSeconds: 60
-            };
+        const elements = {
+            concurrency: document.getElementById("concurrency"),
+            perUser: document.getElementById("perUser"),
+            fixedTarget: document.getElementById("fixedTarget"),
+            warmup: document.getElementById("warmup"),
+            btnStart: document.getElementById("btnStart"),
+            statusMsg: document.getElementById("statusMsg"),
+            errorBox: document.getElementById("errorBox"),
+            progressCard: document.getElementById("progressCard"),
+            progressLabel: document.getElementById("progressLabel"),
+            liveBadge: document.getElementById("liveBadge"),
+            liveLabel: document.getElementById("liveLabel"),
+            progressBar: document.getElementById("progressBar"),
+            progressTrack: document.getElementById("progressTrack"),
+            scenarioList: document.getElementById("scenarioList"),
+            resultsCard: document.getElementById("resultsCard"),
+            tableBody: document.getElementById("tableBody")
+        };
 
-            document.getElementById('btnStart').disabled = true;
-            document.getElementById('resultsCard').style.display = 'none';
-            document.getElementById('progressCard').style.display = 'none';
-            document.getElementById('errorBox').style.display = 'none';
-            setStatus('در حال آماده‌سازی...', '');
+        elements.btnStart.addEventListener("click", startExperiment);
+
+        async function startExperiment() {
+            hideError();
+            const body = readSettings();
+            if (!body) return;
+
+            stopPolling();
+            currentRunId = null;
+            setBusy(true);
+            elements.resultsCard.style.display = "none";
+            elements.progressCard.style.display = "none";
+            setStatus("در حال آماده‌سازی آزمون...", "loading");
 
             try {
-                const res = await fetch('/experiments/start', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                const response = await fetch("/experiments/start", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
                     body: JSON.stringify(body)
                 });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error || 'HTTP ' + res.status);
+                const data = await readResponse(response);
+                if (!response.ok) throw new Error(data.error || data.message || ("HTTP " + response.status));
+                if (!data || data.runId == null || data.runId === "") {
+                    throw new Error("شناسه اجرای آزمون (runId) از سرور دریافت نشد.");
+                }
 
                 currentRunId = data.runId;
                 pollStartTime = Date.now();
-                document.getElementById('progressCard').style.display = 'block';
+                elements.progressCard.style.display = "block";
+                elements.liveBadge.classList.remove("is-failed");
+                elements.liveLabel.textContent = "در حال اجرا";
+                setStatus("آزمون آغاز شد؛ در حال دریافت وضعیت اجرا...", "loading");
                 startPolling();
-            } catch (e) {
-                setStatus('خطا: ' + e.message, 'error');
-                document.getElementById('btnStart').disabled = false;
+            } catch (error) {
+                setBusy(false);
+                setStatus("شروع آزمون ناموفق بود.", "error");
+                showError(error && error.message ? error.message : "خطای ناشناخته هنگام شروع آزمون.");
             }
-        });
-
-        function setStatus(text, kind) {
-            const el = document.getElementById('statusMsg');
-            el.textContent = text;
-            el.className = 'status-msg' + (kind ? ' ' + kind : '');
         }
 
-        function showError(msg) {
-            const box = document.getElementById('errorBox');
-            box.textContent = msg;
-            box.style.display = 'block';
+        function readSettings() {
+            const fields = [
+                { element: elements.concurrency, name: "هم‌زمانی", min: 2, max: 10, integer: true },
+                { element: elements.perUser, name: "تعداد درخواست هر کاربر", min: 2, max: 50, integer: true },
+                { element: elements.fixedTarget, name: "Target ثابت", min: 1, max: 8, integer: true },
+                { element: elements.warmup, name: "سهم Warmup", min: 0, max: 0.5, integer: false }
+            ];
+
+            for (const field of fields) {
+                const value = Number(field.element.value);
+                const isValid = field.element.value.trim() !== "" && Number.isFinite(value) && value >= field.min && value <= field.max && (!field.integer || Number.isInteger(value));
+                if (!isValid) {
+                    field.element.focus();
+                    setStatus("مقادیر تنظیمات را بررسی کنید.", "error");
+                    showError(`${field.name} باید ${field.min} تا ${field.max}${field.integer ? " و یک عدد صحیح" : ""} باشد.`);
+                    return null;
+                }
+            }
+
+            return {
+                concurrency: Number(elements.concurrency.value),
+                requestsPerUser: Number(elements.perUser.value),
+                fixedTarget: Number(elements.fixedTarget.value),
+                warmupFraction: Number(elements.warmup.value),
+                timeoutSeconds: 60
+            };
         }
 
-        // ⬅️ پشتیبانی از هر دو حالت (enum عددی یا رشته‌ای)
-        function normalizeStatus(s) {
-            if (typeof s === 'number') {
-                return ['Idle', 'Running', 'Completed', 'Failed'][s] || 'Idle';
+        async function readResponse(response) {
+            const raw = await response.text();
+            if (!raw) return {};
+            try {
+                return JSON.parse(raw);
+            } catch {
+                return { error: raw.slice(0, 1000) || "پاسخ سرور قابل خواندن نیست." };
             }
-            return String(s || 'Idle');
+        }
+
+        function setBusy(busy) {
+            elements.btnStart.disabled = busy;
+            elements.btnStart.innerHTML = busy
+                ? '<i class="fa-solid fa-spinner fa-spin"></i><span>آزمون در حال اجراست</span>'
+                : '<i class="fa-solid fa-play"></i><span>شروع آزمون مقایسه‌ای</span>';
+            [elements.concurrency, elements.perUser, elements.fixedTarget, elements.warmup].forEach(input => input.disabled = busy);
+        }
+
+        function setStatus(message, kind) {
+            elements.statusMsg.textContent = message || "";
+            elements.statusMsg.className = "status-msg" + (kind ? " " + kind : "");
+            elements.statusMsg.setAttribute("role", kind === "error" ? "alert" : "status");
+        }
+
+        function showError(message) {
+            elements.errorBox.textContent = String(message || "خطای نامشخص");
+            elements.errorBox.style.display = "block";
+        }
+
+        function hideError() {
+            elements.errorBox.textContent = "";
+            elements.errorBox.style.display = "none";
+        }
+
+        function normalizeStatus(status) {
+            if (typeof status === "number") {
+                return ["Idle", "Running", "Completed", "Failed"][status] || "Idle";
+            }
+            const normalized = String(status || "Idle").toLowerCase();
+            if (normalized === "running") return "Running";
+            if (normalized === "completed" || normalized === "complete" || normalized === "succeeded") return "Completed";
+            if (normalized === "failed" || normalized === "error") return "Failed";
+            return "Idle";
         }
 
         function startPolling() {
-            clearInterval(pollTimer);
-            pollTimer = setInterval(async () => {
-                if (Date.now() - pollStartTime > MAX_POLL_MINUTES * 60 * 1000) {
-                    clearInterval(pollTimer);
-                    setStatus(`آزمون پس از ${MAX_POLL_MINUTES} دقیقه متوقف شد.`, 'error');
-                    document.getElementById('btnStart').disabled = false;
+            stopPolling();
+            isPolling = true;
+            pollRunStatus();
+        }
+
+        function stopPolling() {
+            isPolling = false;
+            if (pollTimer !== null) {
+                clearTimeout(pollTimer);
+                pollTimer = null;
+            }
+        }
+
+        function scheduleNextPoll() {
+            if (!isPolling) return;
+            pollTimer = setTimeout(pollRunStatus, POLL_INTERVAL_MS);
+        }
+
+        async function pollRunStatus() {
+            if (!isPolling || currentRunId == null) return;
+
+            if (pollStartTime && Date.now() - pollStartTime > MAX_POLL_MINUTES * 60 * 1000) {
+                stopPolling();
+                setBusy(false);
+                elements.liveLabel.textContent = "مهلت پایان یافت";
+                elements.liveBadge.classList.add("is-failed");
+                setStatus(`مهلت انتظار ${MAX_POLL_MINUTES} دقیقه‌ای به پایان رسید.`, "error");
+                showError("وضعیت نهایی آزمون در بازه تعیین‌شده دریافت نشد. در صورت نیاز، اجراهای اخیر را بررسی کنید.");
+                return;
+            }
+
+            try {
+                const response = await fetch("/experiments/status/" + encodeURIComponent(currentRunId), { cache: "no-store" });
+                if (response.status === 404) {
+                    stopPolling();
+                    setBusy(false);
+                    elements.liveLabel.textContent = "اجرا پیدا نشد";
+                    elements.liveBadge.classList.add("is-failed");
+                    setStatus("اجرای آزمون در سرور پیدا نشد.", "error");
+                    return;
+                }
+                if (!response.ok) {
+                    throw new Error("دریافت وضعیت آزمون با خطای HTTP " + response.status + " مواجه شد.");
+                }
+
+                const run = await readResponse(response);
+                const status = normalizeStatus(run.status);
+                updateProgress(run, status);
+
+                if (status === "Completed" || status === "Failed") {
+                    stopPolling();
+                    setBusy(false);
+                    elements.liveLabel.textContent = status === "Completed" ? "پایان موفق" : "آزمون ناموفق";
+                    elements.liveBadge.classList.toggle("is-failed", status === "Failed");
+
+                    const results = Array.isArray(run.results) ? run.results : [];
+                    if (results.length > 0) {
+                        renderResults(results);
+                    }
+
+                    if (status === "Completed") {
+                        if (results.length > 0) {
+                            setStatus("آزمون با موفقیت پایان یافت و نتایج آماده مشاهده است.", "ok");
+                        } else {
+                            setStatus("آزمون پایان یافت، اما نتیجه‌ای از سرور دریافت نشد.", "error");
+                            showError("فهرست نتایج خالی است. جزئیات اجرای آزمون را در اجراهای اخیر بررسی کنید.");
+                        }
+                    } else {
+                        const failure = run.error || "خطای نامشخص در اجرای سناریوها.";
+                        setStatus("اجرای آزمون با خطا پایان یافت.", "error");
+                        showError(failure);
+                    }
                     return;
                 }
 
-                try {
-                    const res = await fetch('/experiments/status/' + currentRunId, { cache: 'no-store' });
-                    if (!res.ok) {
-                        if (res.status === 404) {
-                            clearInterval(pollTimer);
-                            setStatus('اجرای آزمون پیدا نشد.', 'error');
-                            document.getElementById('btnStart').disabled = false;
-                        }
-                        return;
-                    }
-                    const run = await res.json();
-                    const status = normalizeStatus(run.status);
-
-                    updateProgress(run, status);
-
-                    if (status === 'Completed' || status === 'Failed') {
-                        clearInterval(pollTimer);
-                        document.getElementById('btnStart').disabled = false;
-                        document.getElementById('liveLabel').textContent = status === 'Completed' ? 'پایان موفق' : 'خطا';
-
-                        if (status === 'Completed') {
-                            setStatus('آزمون با موفقیت پایان یافت.', 'ok');
-                        } else {
-                            setStatus('خطا: ' + (run.error || 'ناشناخته'), 'error');
-                            showError(run.error || 'خطای نامشخص');
-                        }
-
-                        if (run.results && run.results.length > 0) {
-                            renderResults(run.results);
-                        } else {
-                            setStatus(setStatus + ' (بدون نتیجه)', 'error');
-                        }
-                    }
-                } catch (e) {
-                    console.error('Polling error:', e);
-                }
-            }, 2000);
+                scheduleNextPoll();
+            } catch (error) {
+                console.error("Polling error:", error);
+                setStatus("ارتباط با سرور موقتاً برقرار نشد؛ تلاش مجدد انجام می‌شود...", "loading");
+                scheduleNextPoll();
+            }
         }
 
         function updateProgress(run, status) {
-            const scenarios = ['Fixed', 'Threshold', 'Adaptive'];
-            const done = (run.results || []).length;
+            const results = Array.isArray(run.results) ? run.results : [];
+            const done = Math.min(results.length, SCENARIOS.length);
+            const current = String(run.currentScenario || "");
+            const currentIsRunning = status === "Running" && SCENARIOS.includes(current);
+            const progress = Math.min(100, Math.round(((done + (currentIsRunning ? 0.35 : 0)) / SCENARIOS.length) * 100));
 
-            const label = document.getElementById('progressLabel');
-            if (status === 'Running') {
-                label.textContent = `در حال اجرای سناریو: ${run.currentScenario || '...'} (${done}/3 انجام شد)`;
-            } else {
-                label.textContent = `وضعیت: ${status} · ${done}/3 سناریو`;
-            }
+            elements.progressLabel.textContent = status === "Running"
+                ? `در حال اجرای سناریو: ${current || "در حال آماده‌سازی"} · ${done} از ۳ سناریو تکمیل شده`
+                : `وضعیت: ${status} · ${done} از ۳ سناریو تکمیل شده`;
+            elements.progressBar.style.width = progress + "%";
+            elements.progressTrack.setAttribute("aria-valuenow", String(progress));
 
-            const pct = (done / 3) * 100;
-            document.getElementById('progressBar').style.width = pct + '%';
-
-            const list = document.getElementById('scenarioList');
-            list.innerHTML = scenarios.map(s => {
-                const isDone = (run.results || []).some(r => r.scenarioName === s);
-                const isCurrent = run.currentScenario === s && status === 'Running';
-                const color = isDone ? '#66BB6A' : (isCurrent ? '#FFB020' : '#7A959B');
-                const icon = isDone ? 'fa-check-circle' : (isCurrent ? 'fa-spinner fa-spin' : 'fa-circle');
-                return `<span style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.2);color:${color};font-size:12px;">
-                    <i class="fas ${icon}"></i> ${s}
-                </span>`;
-            }).join('');
+            elements.scenarioList.innerHTML = SCENARIOS.map(scenario => {
+                const completed = results.some(result => String(result.scenarioName || "").toLowerCase() === scenario.toLowerCase());
+                const active = !completed && current === scenario && status === "Running";
+                const stateClass = completed ? "done" : (active ? "current" : "");
+                const icon = completed ? "fa-circle-check" : (active ? "fa-spinner fa-spin" : "fa-circle");
+                const stateText = completed ? "تکمیل شد" : (active ? "در حال اجرا" : "در انتظار");
+                return `<span class="scenario-step ${stateClass}"><i class="fa-solid ${icon}"></i><strong>${scenario}</strong><span>${stateText}</span></span>`;
+            }).join("");
         }
 
         function renderResults(results) {
-            document.getElementById('resultsCard').style.display = 'block';
-
-            const tbody = document.getElementById('tableBody');
-            tbody.innerHTML = results.map(r => {
-                const cls = r.scenarioName === 'Adaptive'
-                    ? 'scenario-adaptive'
-                    : (r.scenarioName === 'Fixed' ? 'scenario-fixed' : 'scenario-threshold');
-                return `<tr class="${cls}">
-                    <td><strong>${r.scenarioName}</strong></td>
-                    <td class="num">${r.measuredRequests} / ${r.totalRequests}</td>
-                    <td class="num">${fmt(r.ttftP95)}</td>
-                    <td class="num">${fmt(r.tpotP95)}</td>
-                    <td class="num">${fmt(r.goodputRps, 3)}</td>
-                    <td class="num">${fmt(r.sloPassRate)}</td>
-                    <td class="num">${r.controlChanges}</td>
-                    <td class="num">${r.failed}</td>
+            elements.resultsCard.style.display = "block";
+            elements.tableBody.innerHTML = results.map(result => {
+                const scenario = String(result.scenarioName || "نامشخص");
+                const normalizedScenario = scenario.toLowerCase();
+                const scenarioClass = normalizedScenario === "adaptive" ? "adaptive" : (normalizedScenario === "threshold" ? "threshold" : "fixed");
+                const rowClass = normalizedScenario === "adaptive" ? "adaptive-row" : "";
+                const failed = toNumber(result.failed);
+                return `<tr class="${rowClass}">
+                    <td><span class="scenario-cell"><span class="scenario-mark ${scenarioClass}"></span>${escapeHtml(scenario)}</span></td>
+                    <td class="num">${fmt(result.measuredRequests, 0)} / ${fmt(result.totalRequests, 0)}</td>
+                    <td class="num">${fmt(result.ttftP95, 1)}</td>
+                    <td class="num">${fmt(result.tpotP95, 1)}</td>
+                    <td class="num">${fmt(result.goodputRps, 3)}</td>
+                    <td class="num">${fmt(result.sloPassRate, 2)}</td>
+                    <td class="num">${fmt(result.controlChanges, 0)}</td>
+                    <td class="num ${failed > 0 ? "failed-value" : ""}">${fmt(result.failed, 0)}</td>
                 </tr>`;
-            }).join('');
+            }).join("");
 
-            if (chart) chart.destroy();
-            const ctx = document.getElementById('compChart');
-            chart = new Chart(ctx, {
-                type: 'bar',
-                data: {
-                    labels: results.map(r => r.scenarioName),
-                    datasets: [
-                        {
-                            label: 'Goodput (req/s)',
-                            data: results.map(r => r.goodputRps),
-                            backgroundColor: '#26C6DA',
-                            yAxisID: 'y'
-                        },
-                        {
-                            label: 'TTFT P95 (s)',
-                            data: results.map(r => r.ttftP95 / 1000),
-                            backgroundColor: '#FFB020',
-                            yAxisID: 'y2'
-                        },
-                        {
-                            label: 'TPOT P95 (s)',
-                            data: results.map(r => r.tpotP95 / 1000),
-                            backgroundColor: '#AB47BC',
-                            yAxisID: 'y2'
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { labels: { color: '#EAFBFF', font: { family: 'Vazirmatn' } } }
-                    },
-                    scales: {
-                        x: { ticks: { color: '#7A959B' } },
-                        y: {
-                            position: 'left',
-                            ticks: { color: '#7A959B' },
-                            beginAtZero: true,
-                            title: { display: true, text: 'Goodput (req/s)', color: '#7A959B' }
-                        },
-                        y2: {
-                            position: 'right',
-                            ticks: { color: '#7A959B' },
-                            beginAtZero: true,
-                            grid: { drawOnChartArea: false },
-                            title: { display: true, text: 'Latency (s)', color: '#7A959B' }
-                        }
-                    }
-                }
+            renderSummary(results);
+            renderCharts(results);
+            elements.resultsCard.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+
+        function renderSummary(results) {
+            const bestGoodput = bestBy(results, "goodputRps", "max");
+            const bestLatency = bestBy(results, "ttftP95", "min");
+            const bestSlo = bestBy(results, "sloPassRate", "max");
+
+            setSummary("summaryGoodput", "summaryGoodputScenario", bestGoodput, "goodputRps", 3, "req/s");
+            setSummary("summaryLatency", "summaryLatencyScenario", bestLatency, "ttftP95", 1, "ms");
+            setSummary("summarySlo", "summarySloScenario", bestSlo, "sloPassRate", 2, "%");
+        }
+
+        function bestBy(results, key, mode) {
+            const valid = results.filter(result => toNumber(result[key]) !== null);
+            if (valid.length === 0) return null;
+            return valid.reduce((best, item) => {
+                const value = toNumber(item[key]);
+                const bestValue = toNumber(best[key]);
+                return mode === "min" ? (value < bestValue ? item : best) : (value > bestValue ? item : best);
             });
         }
 
-        function fmt(v, d = 1) {
-            if (v == null || !isFinite(Number(v))) return '—';
-            return new Intl.NumberFormat('en-US', { maximumFractionDigits: d }).format(Number(v));
+        function setSummary(valueId, captionId, result, key, digits, unit) {
+            const valueElement = document.getElementById(valueId);
+            const captionElement = document.getElementById(captionId);
+            if (!result) {
+                valueElement.textContent = "—";
+                captionElement.textContent = "داده معتبر موجود نیست";
+                return;
+            }
+            valueElement.textContent = `${fmt(result[key], digits)} ${unit}`;
+            captionElement.textContent = `سناریوی ${String(result.scenarioName || "نامشخص")}`;
+        }
+
+        function renderCharts(results) {
+            if (typeof Chart === "undefined") {
+                ["goodputChartFallback", "latencyChartFallback", "sloChartFallback"].forEach(id => {
+                    document.getElementById(id).style.display = "block";
+                });
+                return;
+            }
+
+            const labels = results.map(result => String(result.scenarioName || "نامشخص"));
+            const scenarioColors = results.map(result => scenarioColor(result.scenarioName));
+            const commonLegend = {
+                labels: {
+                    color: "#b6c4d5",
+                    font: { family: "Vazirmatn", size: 10 },
+                    usePointStyle: true,
+                    boxWidth: 8,
+                    padding: 16
+                }
+            };
+            const commonTooltip = {
+                titleFont: { family: "Vazirmatn" },
+                bodyFont: { family: "Vazirmatn" },
+                padding: 10,
+                displayColors: true
+            };
+            const commonScale = {
+                x: {
+                    ticks: { color: "#91a4ba", font: { family: "Vazirmatn", size: 10 } },
+                    grid: { color: "rgba(166,190,218,.055)" },
+                    border: { display: false }
+                },
+                y: {
+                    beginAtZero: true,
+                    ticks: { color: "#91a4ba", font: { family: "Vazirmatn", size: 10 } },
+                    grid: { color: "rgba(166,190,218,.09)" },
+                    border: { display: false }
+                }
+            };
+
+            destroyChart("goodput");
+            destroyChart("latency");
+            destroyChart("slo");
+            ["goodputChartFallback", "latencyChartFallback", "sloChartFallback"].forEach(id => {
+                document.getElementById(id).style.display = "none";
+            });
+
+            try {
+                charts.goodput = new Chart(document.getElementById("compChart"), {
+                    type: "bar",
+                    data: {
+                        labels,
+                        datasets: [{
+                            label: "Goodput (req/s)",
+                            data: results.map(result => toNumber(result.goodputRps)),
+                            backgroundColor: scenarioColors.map(color => color.fill),
+                            borderColor: scenarioColors.map(color => color.border),
+                            borderWidth: 1.5,
+                            borderRadius: 8,
+                            maxBarThickness: 64
+                        }]
+                    },
+                    options: chartOptions(commonLegend, commonTooltip, commonScale)
+                });
+            } catch (error) {
+                console.error("Goodput chart error:", error);
+                document.getElementById("goodputChartFallback").style.display = "block";
+            }
+
+            try {
+                charts.latency = new Chart(document.getElementById("latencyChart"), {
+                    type: "bar",
+                    data: {
+                        labels,
+                        datasets: [
+                            {
+                                label: "TTFT P95 (ms)",
+                                data: results.map(result => toNumber(result.ttftP95)),
+                                backgroundColor: "rgba(255, 189, 91, .72)",
+                                borderColor: "#ffbd5b",
+                                borderWidth: 1.2,
+                                borderRadius: 6,
+                                maxBarThickness: 46
+                            },
+                            {
+                                label: "TPOT P95 (ms)",
+                                data: results.map(result => toNumber(result.tpotP95)),
+                                backgroundColor: "rgba(182, 154, 255, .68)",
+                                borderColor: "#b69aff",
+                                borderWidth: 1.2,
+                                borderRadius: 6,
+                                maxBarThickness: 46
+                            }
+                        ]
+                    },
+                    options: chartOptions(commonLegend, commonTooltip, commonScale)
+                });
+            } catch (error) {
+                console.error("Latency chart error:", error);
+                document.getElementById("latencyChartFallback").style.display = "block";
+            }
+
+            try {
+                charts.slo = new Chart(document.getElementById("sloChart"), {
+                    type: "bar",
+                    data: {
+                        labels,
+                        datasets: [{
+                            label: "SLO Pass Rate (%)",
+                            data: results.map(result => toNumber(result.sloPassRate)),
+                            backgroundColor: scenarioColors.map(color => color.fill),
+                            borderColor: scenarioColors.map(color => color.border),
+                            borderWidth: 1.5,
+                            borderRadius: 8,
+                            maxBarThickness: 90
+                        }]
+                    },
+                    options: {
+                        ...chartOptions(commonLegend, commonTooltip, commonScale),
+                        scales: {
+                            ...commonScale,
+                            y: {
+                                ...commonScale.y,
+                                suggestedMax: 100,
+                                max: 100,
+                                ticks: {
+                                    ...commonScale.y.ticks,
+                                    callback: value => value + "%"
+                                }
+                            }
+                        }
+                    }
+                });
+            } catch (error) {
+                console.error("SLO chart error:", error);
+                document.getElementById("sloChartFallback").style.display = "block";
+            }
+        }
+
+        function chartOptions(legend, tooltip, scales) {
+            return {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: { duration: 450 },
+                interaction: { mode: "index", intersect: false },
+                plugins: {
+                    legend,
+                    tooltip,
+                    title: { display: false }
+                },
+                scales
+            };
+        }
+
+        function destroyChart(name) {
+            if (charts[name]) {
+                charts[name].destroy();
+                charts[name] = null;
+            }
+        }
+
+        function scenarioColor(name) {
+            const value = String(name || "").toLowerCase();
+            if (value === "adaptive") return { fill: "rgba(66, 212, 154, .68)", border: "#42d49a" };
+            if (value === "threshold") return { fill: "rgba(182, 154, 255, .68)", border: "#b69aff" };
+            return { fill: "rgba(255, 189, 91, .68)", border: "#ffbd5b" };
+        }
+
+        function toNumber(value) {
+            if (value === null || value === undefined || value === "") return null;
+            const number = Number(value);
+            return Number.isFinite(number) ? number : null;
+        }
+
+        function fmt(value, digits = 1) {
+            const number = toNumber(value);
+            if (number === null) return "—";
+            return new Intl.NumberFormat("en-US", { maximumFractionDigits: digits }).format(number);
+        }
+
+        function escapeHtml(value) {
+            return String(value).replace(/[&<>"']/g, character => ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;"
+            })[character]);
         }
     </script>
 </body>

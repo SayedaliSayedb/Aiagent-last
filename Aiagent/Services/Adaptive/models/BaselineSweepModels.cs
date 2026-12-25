@@ -1,12 +1,12 @@
-﻿namespace Aiagent.Services.Adaptive.models;
+namespace Aiagent.Services.Adaptive.models;
 
 public enum BaselineSweepStatus { Idle, Running, Completed, Failed, Cancelled }
 
 public sealed record BaselineSweepRequest
 {
     public int MinLevel { get; init; } = 1;
-    public int MaxLevel { get; init; } = 6;
-    public int RequestsPerLevel { get; init; } = 30;
+    public int MaxLevel { get; init; } = 4;
+    public int RequestsPerLevel { get; init; } = 40;
     public int PerRequestTimeoutSeconds { get; init; } = 60;
     public string? SystemPrompt { get; init; }
     public IReadOnlyList<string>? Prompts { get; init; }

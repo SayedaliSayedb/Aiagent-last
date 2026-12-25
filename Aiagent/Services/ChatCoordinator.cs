@@ -497,6 +497,7 @@ public class ChatCoordinator : BackgroundService
                         {
                             _logger.LogWarning("⚠️ KV cache پر شده است.");
                             _metrics.RecordNoKvSlot();
+                            _adaptiveTelemetry.RecordKvPressureEvent(_adaptiveControllerState.TargetConcurrency);
 
                             bool slotFreed = _kvCacheState.Enabled
                                 ? HandleNoKvSlotWithPolicy()
@@ -872,7 +873,7 @@ public class ChatCoordinator : BackgroundService
                 if (useChunked)
                 {
                     var chunks = PrefillChunker.Split(
-                        prompt, _chunkedPrefillOptions.ChunkSizeCharacters);
+                        prompt, _chunkedPrefillState.CurrentChunkSizeCharacters);
 
                     state.Conversation.Prompt(chunks[0]);
                     state.PrefillChunks = new Queue<string>(chunks.Skip(1));
@@ -880,8 +881,8 @@ public class ChatCoordinator : BackgroundService
                     usedChunked = true;
 
                     _logger.LogInformation(
-                        "🧩 {ConnectionId} Chunked Prefill: {N} قطعه",
-                        state.ConnectionId, chunks.Count);
+                        "🧩 {ConnectionId} Chunked Prefill: {N} قطعه، اندازه {Size} کاراکتر",
+                        state.ConnectionId, chunks.Count, _chunkedPrefillState.CurrentChunkSizeCharacters);
                 }
                 else
                 {

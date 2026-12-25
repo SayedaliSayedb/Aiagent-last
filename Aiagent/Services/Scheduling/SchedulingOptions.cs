@@ -40,4 +40,10 @@ public sealed class SchedulingOptions
 
     /// <summary>آستانه‌ی طول پرامپت (توکن) برای «Prefill سنگین».</summary>
     public int HeavyPrefillPromptThreshold { get; set; } = 512;
+
+    /// <summary>حداکثر تعداد پذیرش متوالی از صف سریع پیش از دادن نوبت به صف کند.</summary>
+    public int MaxConsecutiveFastAdmissions { get; set; } = 3;
+
+    /// <summary>اگر قدیمی‌ترین درخواست صف کند از این زمان عبور کند، صف کند اولویت می‌گیرد.</summary>
+    public int SlowQueueAgingSeconds { get; set; } = 5;
 }

@@ -24,4 +24,30 @@ public sealed class ChunkedPrefillOptions
 
     /// <summary>اگر true، فقط نوبت اول chunk می‌شود؛ پیام‌های بعدی معمولی.</summary>
     public bool OnlyFirstTurn { get; set; } = false;
+
+    public bool AdaptiveSizingEnabled { get; set; } = true;
+    public int MinChunkSizeCharacters { get; set; } = 192;
+    public int MaxChunkSizeCharacters { get; set; } = 768;
+    public int ChunkSizeStepCharacters { get; set; } = 64;
+    public double TpotComfortableRatio { get; set; } = 0.75;
+    public double GpuRecoveryMarginRatio { get; set; } = 0.08;
+
+    public bool IsValid(out string error)
+    {
+        if (ChunkSizeCharacters < 64 || MinChunkSizeCharacters < 64 ||
+            MaxChunkSizeCharacters < MinChunkSizeCharacters ||
+            ChunkSizeCharacters < MinChunkSizeCharacters || ChunkSizeCharacters > MaxChunkSizeCharacters)
+        {
+            error = "Chunk size values are invalid.";
+            return false;
+        }
+        if (ChunkSizeStepCharacters < 1 || TpotComfortableRatio <= 0 || TpotComfortableRatio >= 1 ||
+            GpuRecoveryMarginRatio < 0 || GpuRecoveryMarginRatio >= 1)
+        {
+            error = "Adaptive chunk sizing values are invalid.";
+            return false;
+        }
+        error = string.Empty;
+        return true;
+    }
 }

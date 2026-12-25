@@ -1,4 +1,4 @@
-﻿using Aiagent.Services.Adaptive.models;
+using Aiagent.Services.Adaptive.models;
 using Microsoft.Extensions.Options;
 
 namespace Aiagent.Services.Adaptive;
@@ -217,6 +217,8 @@ public sealed class AdaptiveControllerState
                 P95TpotMs = diagnostics.P95TpotMs,
                 P99TtftMs = diagnostics.P99TtftMs,
                 P99TpotMs = diagnostics.P99TpotMs,
+                IsTtftP99Valid = diagnostics.IsTtftP99Valid,
+                IsTpotP99Valid = diagnostics.IsTpotP99Valid,
                 ArrivalRatePerSecond = diagnostics.ArrivalRatePerSecond,
                 ActiveSequences = diagnostics.ActiveSequences,
                 QueueDepth = diagnostics.QueueDepth,
@@ -230,6 +232,18 @@ public sealed class AdaptiveControllerState
                 TpotModelMae = diagnostics.TpotModelMae,
                 TtftModelRmse = diagnostics.TtftModelRmse,
                 TpotModelRmse = diagnostics.TpotModelRmse,
+                GoodputModelUpdates = diagnostics.GoodputModelUpdates,
+                GoodputModelMae = diagnostics.GoodputModelMae,
+                SloGoodputRps = diagnostics.SloGoodputRps,
+                SloPassRate = diagnostics.SloPassRate,
+                PredictedGoodputRps = diagnostics.PredictedGoodputRps,
+                PredictedTtftUpperBoundMs = diagnostics.PredictedTtftUpperBoundMs,
+                PredictedTpotUpperBoundMs = diagnostics.PredictedTpotUpperBoundMs,
+                PredictedGoodputLowerBoundRps = diagnostics.PredictedGoodputLowerBoundRps,
+                PredictedKvPressureUpperBound = diagnostics.PredictedKvPressureUpperBound,
+                KvPressureModelUpdates = diagnostics.KvPressureModelUpdates,
+                KvPressureEventsPer100Completions = diagnostics.KvPressureEventsPer100Completions,
+                AdaptiveChunkSizeCharacters = diagnostics.AdaptiveChunkSizeCharacters,
                 ModelReady = diagnostics.ModelReady,
                 GpuTelemetryAvailable = diagnostics.GpuTelemetryAvailable,
                 TotalControlChanges = _totalControlChanges
@@ -278,6 +292,8 @@ public sealed record AdaptiveControllerDiagnostics
     public double? P95TpotMs { get; init; }
     public double? P99TtftMs { get; init; }
     public double? P99TpotMs { get; init; }
+    public bool IsTtftP99Valid { get; init; }
+    public bool IsTpotP99Valid { get; init; }
     public double ArrivalRatePerSecond { get; init; }
     public int ActiveSequences { get; init; }
     public int QueueDepth { get; init; }
@@ -291,6 +307,18 @@ public sealed record AdaptiveControllerDiagnostics
     public double? TpotModelMae { get; init; }
     public double? TtftModelRmse { get; init; }
     public double? TpotModelRmse { get; init; }
+    public int GoodputModelUpdates { get; init; }
+    public double? GoodputModelMae { get; init; }
+    public double SloGoodputRps { get; init; }
+    public double SloPassRate { get; init; }
+    public double? PredictedGoodputRps { get; init; }
+    public double? PredictedTtftUpperBoundMs { get; init; }
+    public double? PredictedTpotUpperBoundMs { get; init; }
+    public double? PredictedGoodputLowerBoundRps { get; init; }
+    public double? PredictedKvPressureUpperBound { get; init; }
+    public int KvPressureModelUpdates { get; init; }
+    public double KvPressureEventsPer100Completions { get; init; }
+    public int AdaptiveChunkSizeCharacters { get; init; }
     public bool ModelReady { get; init; }
     public bool GpuTelemetryAvailable { get; init; }
 }
@@ -310,6 +338,8 @@ public sealed record AdaptiveControllerStatus
     public double? P95TpotMs { get; init; }
     public double? P99TtftMs { get; init; }
     public double? P99TpotMs { get; init; }
+    public bool IsTtftP99Valid { get; init; }
+    public bool IsTpotP99Valid { get; init; }
     public double ArrivalRatePerSecond { get; init; }
     public int ActiveSequences { get; init; }
     public int QueueDepth { get; init; }
@@ -323,6 +353,18 @@ public sealed record AdaptiveControllerStatus
     public double? TpotModelMae { get; init; }
     public double? TtftModelRmse { get; init; }
     public double? TpotModelRmse { get; init; }
+    public int GoodputModelUpdates { get; init; }
+    public double? GoodputModelMae { get; init; }
+    public double SloGoodputRps { get; init; }
+    public double SloPassRate { get; init; }
+    public double? PredictedGoodputRps { get; init; }
+    public double? PredictedTtftUpperBoundMs { get; init; }
+    public double? PredictedTpotUpperBoundMs { get; init; }
+    public double? PredictedGoodputLowerBoundRps { get; init; }
+    public double? PredictedKvPressureUpperBound { get; init; }
+    public int KvPressureModelUpdates { get; init; }
+    public double KvPressureEventsPer100Completions { get; init; }
+    public int AdaptiveChunkSizeCharacters { get; init; }
     public bool ModelReady { get; init; }
     public bool GpuTelemetryAvailable { get; init; }
     public long TotalControlChanges { get; init; }

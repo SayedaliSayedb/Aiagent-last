@@ -85,7 +85,7 @@ public sealed class AdaptiveExperimentRunner
             _state.SweepLock = true;
             _state.TrySetMode("Fallback", out _); // Fallback + SweepLock = Target ثابت می‌ماند
             _state.SetTargetConcurrency(run.Request.FixedTarget, "experiment: fixed baseline", "experiment");
-            var fixedResult = await RunScenarioAsync(run, "Fixed", baseUrl, ct);
+            var fixedResult = await RunScenarioAsync(run, "Fixed", baseUrl, ct, enableChunkedPrefill: false);
             run.Results.Add(fixedResult);
 
             await Task.Delay(TimeSpan.FromSeconds(15), ct);
@@ -94,7 +94,7 @@ public sealed class AdaptiveExperimentRunner
             run.CurrentScenario = "Threshold";
             _state.SweepLock = false;
             _state.TrySetMode("Fallback", out _);
-            var thresholdResult = await RunScenarioAsync(run, "Threshold", baseUrl, ct);
+            var thresholdResult = await RunScenarioAsync(run, "Threshold", baseUrl, ct, enableChunkedPrefill: false);
             run.Results.Add(thresholdResult);
 
             await Task.Delay(TimeSpan.FromSeconds(15), ct);
@@ -103,8 +103,16 @@ public sealed class AdaptiveExperimentRunner
             run.CurrentScenario = "Adaptive";
             _state.SweepLock = false;
             _state.TrySetMode("Adaptive", out _);
-            var adaptiveResult = await RunScenarioAsync(run, "Adaptive", baseUrl, ct);
+            var adaptiveResult = await RunScenarioAsync(run, "Adaptive", baseUrl, ct, enableChunkedPrefill: false);
             run.Results.Add(adaptiveResult);
+
+            await Task.Delay(TimeSpan.FromSeconds(15), ct);
+
+            run.CurrentScenario = "Adaptive+ChunkedPrefill";
+            _state.TrySetMode("Adaptive", out _);
+            var adaptiveChunkedResult = await RunScenarioAsync(
+                run, "Adaptive+ChunkedPrefill", baseUrl, ct, enableChunkedPrefill: true);
+            run.Results.Add(adaptiveChunkedResult);
 
             run.Status = ExperimentStatus.Completed;
             run.CompletedAt = DateTimeOffset.UtcNow;
@@ -132,7 +140,7 @@ public sealed class AdaptiveExperimentRunner
         }
     }
 
-    private async Task<ScenarioResult> RunScenarioAsync(ExperimentRun run, string name, string baseUrl, CancellationToken ct)
+    private async Task<ScenarioResult> RunScenarioAsync(ExperimentRun run, string name, string baseUrl, CancellationToken ct, bool enableChunkedPrefill)
     {
         _logger.LogInformation("Experiment {Id}: running scenario {Name}...", run.RunId, name);
 
@@ -147,7 +155,7 @@ public sealed class AdaptiveExperimentRunner
             TimeoutSeconds = run.Request.TimeoutSeconds,
             EnableScheduling = true,
             EnableKvCachePolicy = true,
-            EnableChunkedPrefill = false,
+            EnableChunkedPrefill = enableChunkedPrefill,
             VariantName = $"exp-{name}",
             Prompts = DefaultPrompts.ToList(),
             SystemPrompt = run.Request.SystemPrompt

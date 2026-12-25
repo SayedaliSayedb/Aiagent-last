@@ -4,11 +4,6 @@ using Aiagent.Services.Adaptive.models;
 using Microsoft.Extensions.Options;
 
 namespace Aiagent.Services.Adaptive;
-
-/// <summary>
-/// Reads basic GPU memory/utilization data through nvidia-smi. If unavailable,
-/// the controller continues without GPU telemetry and must not pretend values are zero.
-/// </summary>
 public sealed class NvidiaSmiGpuTelemetryProvider : IGpuTelemetryProvider
 {
     private readonly AdaptiveControllerOptions _options;
@@ -102,6 +97,8 @@ public sealed class NvidiaSmiGpuTelemetryProvider : IGpuTelemetryProvider
     private static void TryKill(Process process)
     {
         try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
-        catch { /* best-effort cleanup */ }
+        catch {
+        
+        }
     }
 }

@@ -3,16 +3,6 @@ using Aiagent.Services.LoadTesting;
 using System.Collections.Concurrent;
 
 namespace Aiagent.Services.Adaptive;
-
-/// <summary>
-/// یک دور sweep خودکار روی سطوح هم‌زمانی اجرا می‌کند تا RLS چند سطح را ببیند
-/// و IsModelReady() بتواند true شود. از LoadTestService به‌عنوان موتور ارسال
-/// درخواست استفاده می‌کند تا کد تست‌شده بازاستفاده شود.
-///
-/// برای جلوگیری از کرش native ناشی از OOM روی GPU:
-/// - قبل از هر سطح، GPU memory چک می‌شود
-/// - اگر بالای soft-limit بود، آن سطح skip می‌شود و با Error در نتیجه ثبت می‌شود
-/// </summary>
 public sealed class AdaptiveBaselineSweepService
 {
     private static readonly string[] DefaultPrompts = new[]
@@ -85,7 +75,6 @@ public sealed class AdaptiveBaselineSweepService
             if (request.RequestsPerLevel < 5 || request.RequestsPerLevel > 500)
                 throw new ArgumentException("RequestsPerLevel must be in [5, 500].");
 
-            // هشدار اگر GPU از قبل در وضعیت پر است
             try
             {
                 var initialGpu = await _gpu.GetSnapshotAsync(ct);
@@ -172,9 +161,6 @@ public sealed class AdaptiveBaselineSweepService
                         "Sweep {Id}: level {L} skipped/failed: {Error}",
                         run.SweepId, level, result.Error);
                 }
-
-                // زمان برای اینکه AdaptiveControllerService یک tick کامل اجرا شود
-                // و RLS داده‌های این سطح را ببیند.
                 var waitSec = Math.Max(2, _config.Current.ControlIntervalSeconds + 2);
                 await Task.Delay(TimeSpan.FromSeconds(waitSec), ct);
             }
@@ -224,9 +210,6 @@ public sealed class AdaptiveBaselineSweepService
     private async Task<BaselineLevelResult> RunLevelAsync(
         BaselineSweepRun run, int level, string baseUrl, CancellationToken ct)
     {
-        // ============================================================
-        // ۱. چک ایمنی GPU قبل از هر سطح
-        // ============================================================
         var cfg = _config.Current;
         try
         {
@@ -249,10 +232,6 @@ public sealed class AdaptiveBaselineSweepService
         {
             _logger.LogDebug(ex, "GPU check failed before level {L}; continuing cautiously.", level);
         }
-
-        // ============================================================
-        // ۲. ساخت درخواست و اجرای load test
-        // ============================================================
         var perUser = Math.Max(1, (run.Request.RequestsPerLevel + level - 1) / level);
 
         var prompts = (run.Request.Prompts?.ToList() ?? new List<string>())
@@ -286,10 +265,6 @@ public sealed class AdaptiveBaselineSweepService
         {
             return new BaselineLevelResult { Concurrency = level, Error = ex.Message };
         }
-
-        // ============================================================
-        // ۳. صبر تا پایان اجرا یا hard deadline
-        // ============================================================
         var hardDeadline = DateTimeOffset.UtcNow.AddSeconds(
             (run.Request.PerRequestTimeoutSeconds + 10) * perUser + 120);
 
@@ -321,10 +296,6 @@ public sealed class AdaptiveBaselineSweepService
                 Error = "Summary not available."
             };
         }
-
-        // ============================================================
-        // ۴. محاسبه‌ی معیارها
-        // ============================================================
         LoadTestResult[] raw;
         lock (loadRun.Results) raw = loadRun.Results.ToArray();
 

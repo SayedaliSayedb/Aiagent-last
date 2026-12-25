@@ -1,4 +1,4 @@
-﻿@{
+@{
     ViewData["Title"] = "کنترل‌گر تطبیقی";
     Layout = null;
 }
@@ -635,8 +635,8 @@
             </p>
             <div class="sweep-form">
                 <div class="cfg-field"><label>Min Level</label><input type="number" id="sMin" value="1" min="1" /></div>
-                <div class="cfg-field"><label>Max Level</label><input type="number" id="sMax" value="6" min="1" /></div>
-                <div class="cfg-field"><label>Requests Per Level</label><input type="number" id="sN" value="20" min="5" max="500" /></div>
+                <div class="cfg-field"><label>Max Level</label><input type="number" id="sMax" value="4" min="1" /></div>
+                <div class="cfg-field"><label>Requests Per Level</label><input type="number" id="sN" value="40" min="5" max="500" /></div>
                 <div class="cfg-field"><label>Timeout / Request (s)</label><input type="number" id="sTimeout" value="60" min="10" max="600" /></div>
             </div>
             <div class="config-actions">
@@ -719,6 +719,17 @@
                 <div><div style="color:var(--muted); font-size:11px; margin-bottom:3px;">P99 TPOT</div><div dir="ltr" style="text-align:right;" id="dP99Tpot">—</div></div>
                 <div><div style="color:var(--muted); font-size:11px; margin-bottom:3px;">TTFT RLS Updates</div><div dir="ltr" style="text-align:right;" id="dTtftUp">—</div></div>
                 <div><div style="color:var(--muted); font-size:11px; margin-bottom:3px;">TPOT RLS Updates</div><div dir="ltr" style="text-align:right;" id="dTpotUp">—</div></div>
+                <div><div style="color:var(--muted); font-size:11px; margin-bottom:3px;">Goodput RLS Updates</div><div dir="ltr" style="text-align:right;" id="dGoodputUp">—</div></div>
+                <div><div style="color:var(--muted); font-size:11px; margin-bottom:3px;">Goodput واقعی SLO (req/s)</div><div dir="ltr" style="text-align:right;" id="dGoodput">—</div></div>
+                <div><div style="color:var(--muted); font-size:11px; margin-bottom:3px;">Goodput پیش‌بینی‌شده (req/s)</div><div dir="ltr" style="text-align:right;" id="dPredGoodput">—</div></div>
+                <div><div style="color:var(--muted); font-size:11px; margin-bottom:3px;">TTFT Upper Bound</div><div dir="ltr" style="text-align:right;" id="dTtftUpper">—</div></div>
+                <div><div style="color:var(--muted); font-size:11px; margin-bottom:3px;">TPOT Upper Bound</div><div dir="ltr" style="text-align:right;" id="dTpotUpper">—</div></div>
+                <div><div style="color:var(--muted); font-size:11px; margin-bottom:3px;">Goodput Lower Bound</div><div dir="ltr" style="text-align:right;" id="dGoodputLower">—</div></div>
+                <div><div style="color:var(--muted); font-size:11px; margin-bottom:3px;">KV Pressure RLS Updates</div><div dir="ltr" style="text-align:right;" id="dKvPressureUp">—</div></div>
+                <div><div style="color:var(--muted); font-size:11px; margin-bottom:3px;">KV Pressure / 100 requests</div><div dir="ltr" style="text-align:right;" id="dKvPressureActual">—</div></div>
+                <div><div style="color:var(--muted); font-size:11px; margin-bottom:3px;">Predicted KV Pressure Upper</div><div dir="ltr" style="text-align:right;" id="dKvPressureUpper">—</div></div>
+                <div><div style="color:var(--muted); font-size:11px; margin-bottom:3px;">نرخ عبور از SLO</div><div dir="ltr" style="text-align:right;" id="dSloPassRate">—</div></div>
+                <div><div style="color:var(--muted); font-size:11px; margin-bottom:3px;">Adaptive Chunk Size</div><div dir="ltr" style="text-align:right;" id="dChunkSize">—</div></div>
                 <div><div style="color:var(--muted); font-size:11px; margin-bottom:3px;">TTFT Error (MAE/RMSE)</div><div dir="ltr" style="text-align:right;" id="dTtftRes">—</div></div>
                 <div><div style="color:var(--muted); font-size:11px; margin-bottom:3px;">TPOT Error (MAE/RMSE)</div><div dir="ltr" style="text-align:right;" id="dTpotRes">—</div></div>
                 <div><div style="color:var(--muted); font-size:11px; margin-bottom:3px;">تعداد تغییرات کنترلی</div><div dir="ltr" style="text-align:right;" id="dControlChanges">—</div></div>
@@ -822,7 +833,7 @@
             const ready = !!s.modelReady;
             $('vModelReady').textContent = ready ? 'آماده' : 'در حال آموزش';
             $('vModelReady').style.color = ready ? '#66BB6A' : '#FFB020';
-            $('vModelMeta').textContent = `TTFT=${s.ttftModelUpdates ?? 0} · TPOT=${s.tpotModelUpdates ?? 0}`;
+            $('vModelMeta').textContent = `TTFT=${s.ttftModelUpdates ?? 0} · TPOT=${s.tpotModelUpdates ?? 0} · GP=${s.goodputModelUpdates ?? 0}`;
             $('kpiModel').className = 'kpi ' + (ready ? 'good' : 'warn');
 
             const gpuRatio = s.gpuMemoryUsedRatio;
@@ -850,6 +861,17 @@
 
             $('dTtftUp').textContent = s.ttftModelUpdates ?? 0;
             $('dTpotUp').textContent = s.tpotModelUpdates ?? 0;
+            $('dGoodputUp').textContent = s.goodputModelUpdates ?? 0;
+            $('dGoodput').textContent = fmt(s.sloGoodputRps ?? 0, 3);
+            $('dPredGoodput').textContent = s.predictedGoodputRps != null ? fmt(s.predictedGoodputRps, 3) : '—';
+            $('dTtftUpper').textContent = s.predictedTtftUpperBoundMs != null ? fmt(s.predictedTtftUpperBoundMs) + ' ms' : '—';
+            $('dTpotUpper').textContent = s.predictedTpotUpperBoundMs != null ? fmt(s.predictedTpotUpperBoundMs) + ' ms' : '—';
+            $('dGoodputLower').textContent = s.predictedGoodputLowerBoundRps != null ? fmt(s.predictedGoodputLowerBoundRps, 3) + ' req/s' : '—';
+            $('dKvPressureUp').textContent = s.kvPressureModelUpdates ?? 0;
+            $('dKvPressureActual').textContent = fmt(s.kvPressureEventsPer100Completions ?? 0, 2);
+            $('dKvPressureUpper').textContent = s.predictedKvPressureUpperBound != null ? fmt(s.predictedKvPressureUpperBound, 2) : '—';
+            $('dSloPassRate').textContent = fmt((s.sloPassRate ?? 0) * 100, 1) + '%';
+            $('dChunkSize').textContent = fmt(s.adaptiveChunkSizeCharacters ?? 0, 0) + ' chars';
             $('dTtftRes').textContent = s.ttftModelMae != null ? `${fmt(s.ttftModelMae)} / ${fmt(s.ttftModelRmse)}` : '—';
             $('dTpotRes').textContent = s.tpotModelMae != null ? `${fmt(s.tpotModelMae)} / ${fmt(s.tpotModelRmse)}` : '—';
             $('dControlChanges').textContent = s.totalControlChanges ?? 0;

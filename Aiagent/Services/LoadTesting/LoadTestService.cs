@@ -1,4 +1,4 @@
-﻿using Aiagent.Models;
+using Aiagent.Models;
 using Aiagent.Services.Scheduling;
 using Microsoft.AspNetCore.SignalR.Client;
 using System.Collections.Concurrent;
@@ -56,6 +56,10 @@ public sealed class LoadTestService
             var prevSched = _schedState.Enabled;
             var prevKv = _kvState.Enabled;
             var prevChunk = _chunkedState.Enabled;
+            var prevChunkSize = _chunkedState.CurrentChunkSizeCharacters;
+
+            // هر آزمون از اندازه‌ی پایه‌ی یکسان شروع می‌شود تا نتایج قابل‌مقایسه باشند.
+            _chunkedState.ResetAdaptiveChunkSize();
 
             // 2) اعمال تاگل‌های درخواستی
             _schedState.Enabled = request.EnableScheduling;
@@ -131,6 +135,7 @@ public sealed class LoadTestService
                     _schedState.Enabled = prevSched;
                     _kvState.Enabled = prevKv;
                     _chunkedState.Enabled = prevChunk;
+                    _chunkedState.RestoreAdaptiveChunkSize(prevChunkSize);
 
                     _logger.LogInformation(
                         "🧪 LoadTest {RunId} پایان یافت | status={S} | completed={C}/{T}",

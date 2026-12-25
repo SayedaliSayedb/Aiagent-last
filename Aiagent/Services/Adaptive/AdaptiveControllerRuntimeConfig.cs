@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Aiagent.Services.Adaptive.models;
 using Microsoft.Extensions.Options;
 
@@ -52,6 +52,11 @@ public sealed class AdaptiveControllerRuntimeConfig
         if (update.HealthyWindowsBeforeIncrease is int hw) next.HealthyWindowsBeforeIncrease = hw;
         if (update.GpuMemorySoftLimitRatio is double gs) next.GpuMemorySoftLimitRatio = gs;
         if (update.GpuMemoryEmergencyRatio is double ge) next.GpuMemoryEmergencyRatio = ge;
+        if (update.GoodputOptimizationEnabled is bool go) next.GoodputOptimizationEnabled = go;
+        if (update.GoodputTieToleranceRatio is double gt) next.GoodputTieToleranceRatio = gt;
+        if (update.MaxConcurrencyChangePerStep is int step) next.MaxConcurrencyChangePerStep = step;
+        if (update.PredictionConfidenceZ is double z) next.PredictionConfidenceZ = z;
+        if (update.MaxKvPressureEventsPer100Requests is double kp) next.MaxKvPressureEventsPer100Requests = kp;
 
         if (!next.IsValid(out error))
         {
@@ -103,4 +108,9 @@ public sealed record AdaptiveControllerConfigUpdate
     public int? HealthyWindowsBeforeIncrease { get; init; }
     public double? GpuMemorySoftLimitRatio { get; init; }
     public double? GpuMemoryEmergencyRatio { get; init; }
+    public bool? GoodputOptimizationEnabled { get; init; }
+    public double? GoodputTieToleranceRatio { get; init; }
+    public int? MaxConcurrencyChangePerStep { get; init; }
+    public double? PredictionConfidenceZ { get; init; }
+    public double? MaxKvPressureEventsPer100Requests { get; init; }
 }

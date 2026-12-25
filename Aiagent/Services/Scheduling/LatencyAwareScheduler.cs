@@ -1,55 +1,47 @@
-﻿using Aiagent.Models;
+using Aiagent.Models;
 using Microsoft.Extensions.Options;
 
 namespace Aiagent.Services.Scheduling;
 
 /// <summary>
-/// صف اولویت‌دار دو‌سطحی:
-///   صف سریع — درخواست‌های با هزینه‌ی کم
-///   صف کند  — بقیه
-/// عملیات درج/برداشت/حذف O(1) (LinkedList + Dictionary).
+/// زمان‌بند دوصفی با اولویت هزینه و جلوگیری از گرسنگی صف کند.
+/// درخواست‌های ارزان معمولاً زودتر پذیرفته می‌شوند، اما Aging و سهمیه‌ی پذیرش
+/// مانع می‌شوند درخواست‌های سنگین برای همیشه پشت صف سریع بمانند.
 /// </summary>
 public sealed class LatencyAwareScheduler : IRequestScheduler
 {
     private readonly ILogger<LatencyAwareScheduler> _logger;
     private readonly SchedulingOptions _options;
-
     private readonly object _lock = new();
     private readonly LinkedList<ConversationState> _fast = new();
     private readonly LinkedList<ConversationState> _slow = new();
     private readonly Dictionary<string, LinkedListNode<ConversationState>> _index = new();
-
     private long _totalAdmitted;
     private long _totalRejected;
+    private int _consecutiveFastAdmissions;
 
-    public LatencyAwareScheduler(
-        ILogger<LatencyAwareScheduler> logger,
-        IOptions<SchedulingOptions> options)
+    public LatencyAwareScheduler(ILogger<LatencyAwareScheduler> logger, IOptions<SchedulingOptions> options)
     {
         _logger = logger;
         _options = options.Value;
     }
 
-    public int PendingCount
-    {
-        get { lock (_lock) return _fast.Count + _slow.Count; }
-    }
-
+    public int PendingCount { get { lock (_lock) return _fast.Count + _slow.Count; } }
     public long TotalAdmitted => Interlocked.Read(ref _totalAdmitted);
     public long TotalRejected => Interlocked.Read(ref _totalRejected);
 
     public void Enqueue(ConversationState state)
     {
-        // ⬅️ دیگر Value لازم نیست؛ Cost غیر nullable است
         state.EnqueuedAt ??= DateTimeOffset.UtcNow;
-
         lock (_lock)
         {
-            if (_fast.Count + _slow.Count >= _options.MaxPendingQueueSize)
+            if (_index.ContainsKey(state.ConnectionId))
+                return;
+
+            if (_fast.Count + _slow.Count >= Math.Max(1, _options.MaxPendingQueueSize))
             {
                 Interlocked.Increment(ref _totalRejected);
-                _logger.LogWarning(
-                    "صف پر است؛ درخواست {ConnectionId} رد شد (queue={Q})",
+                _logger.LogWarning("صف پر است؛ درخواست {ConnectionId} رد شد (queue={Q})",
                     state.ConnectionId, _fast.Count + _slow.Count);
                 RejectState(state, "صف سرویس پر است؛ لطفاً کمی بعد تلاش کنید.");
                 return;
@@ -58,18 +50,12 @@ public sealed class LatencyAwareScheduler : IRequestScheduler
             var target = state.Cost.IsFast ? _fast : _slow;
             var node = target.AddLast(state);
             _index[state.ConnectionId] = node;
-
-            _logger.LogDebug(
-                "صف‌بندی {ConnectionId}: {Tier} (score={Score:F1}, heavy={Heavy})",
-                state.ConnectionId,
-                state.Cost.IsFast ? "FAST" : "SLOW",
-                state.Cost.Score,
-                state.Cost.IsHeavy);
+            _logger.LogDebug("صف‌بندی {ConnectionId}: {Tier} (score={Score:F1}, heavy={Heavy})",
+                state.ConnectionId, state.Cost.IsFast ? "FAST" : "SLOW", state.Cost.Score, state.Cost.IsHeavy);
         }
     }
 
-    public IReadOnlyList<ConversationState> DequeueAdmittable(
-        int availableSlots, int maxHeavyPrefills)
+    public IReadOnlyList<ConversationState> DequeueAdmittable(int availableSlots, int maxHeavyPrefills)
     {
         if (availableSlots <= 0) return Array.Empty<ConversationState>();
 
@@ -81,36 +67,61 @@ public sealed class LatencyAwareScheduler : IRequestScheduler
 
         lock (_lock)
         {
-            int heavyCount = 0;
+            ExpireTimedOut(now, timeout);
+            var heavyCount = 0;
+            var maxFastStreak = Math.Max(1, _options.MaxConsecutiveFastAdmissions);
+            var aging = TimeSpan.FromSeconds(Math.Max(0, _options.SlowQueueAgingSeconds));
 
-            // ---- مرحله ۱: تخلیه‌ی صف سریع ----
-            while (admitted.Count < availableSlots && _fast.First is { } node)
+            while (admitted.Count < availableSlots)
             {
-                _fast.RemoveFirst();
-                _index.Remove(node.Value.ConnectionId);
-                admitted.Add(node.Value);
-            }
+                var slowIsAged = _slow.First is { } slowFirst &&
+                                 slowFirst.Value.EnqueuedAt is { } enqueuedAt &&
+                                 aging > TimeSpan.Zero && now - enqueuedAt >= aging;
+                var forceSlowTurn = _slow.Count > 0 &&
+                                    (slowIsAged || _consecutiveFastAdmissions >= maxFastStreak);
 
-            // ---- مرحله ۲: تخلیه‌ی صف کند (با محدودیت Prefill سنگین) ----
-            while (admitted.Count < availableSlots && _slow.First is { } node)
-            {
-                var state = node.Value;
+                var preferred = forceSlowTurn ? _slow : _fast;
+                var secondary = forceSlowTurn ? _fast : _slow;
+                var node = FindEligibleNode(preferred, heavyCount, maxHeavyPrefills);
+                var selectedQueue = preferred;
 
-                if (state.Cost.IsHeavy && heavyCount >= maxHeavyPrefills)
+                if (node is null)
+                {
+                    node = FindEligibleNode(secondary, heavyCount, maxHeavyPrefills);
+                    selectedQueue = secondary;
+                }
+
+                if (node is null)
                     break;
 
-                _slow.RemoveFirst();
+                var state = node.Value;
+                selectedQueue.Remove(node);
                 _index.Remove(state.ConnectionId);
                 admitted.Add(state);
-                if (state.Cost.IsHeavy) heavyCount++;
-            }
 
-            // ---- مرحله ۳: انقضای timeout ----
-            ExpireTimedOut(now, timeout);
+                if (ReferenceEquals(selectedQueue, _fast))
+                    _consecutiveFastAdmissions++;
+                else
+                    _consecutiveFastAdmissions = 0;
+
+                if (state.Cost.IsHeavy)
+                    heavyCount++;
+            }
         }
 
         Interlocked.Add(ref _totalAdmitted, admitted.Count);
         return admitted;
+    }
+
+    private static LinkedListNode<ConversationState>? FindEligibleNode(
+        LinkedList<ConversationState> queue, int heavyCount, int maxHeavyPrefills)
+    {
+        for (var node = queue.First; node is not null; node = node.Next)
+        {
+            if (!node.Value.Cost.IsHeavy || heavyCount < Math.Max(0, maxHeavyPrefills))
+                return node;
+        }
+        return null;
     }
 
     public void Remove(string connectionId)
@@ -129,10 +140,15 @@ public sealed class LatencyAwareScheduler : IRequestScheduler
     {
         lock (_lock)
         {
-            double oldestMs = 0;
-            var oldest = _fast.First?.Value ?? _slow.First?.Value;
-            if (oldest?.EnqueuedAt is { } t)
-                oldestMs = (DateTimeOffset.UtcNow - t).TotalMilliseconds;
+            var now = DateTimeOffset.UtcNow;
+            var oldestFast = _fast.First?.Value.EnqueuedAt;
+            var oldestSlow = _slow.First?.Value.EnqueuedAt;
+            var oldest = new[] { oldestFast, oldestSlow }
+                .Where(x => x.HasValue)
+                .Select(x => x!.Value)
+                .DefaultIfEmpty(now)
+                .Min();
+            var oldestMs = (_fast.Count + _slow.Count) == 0 ? 0 : Math.Max(0, (now - oldest).TotalMilliseconds);
 
             return new SchedulerSnapshot(
                 FastCount: _fast.Count,
@@ -144,25 +160,27 @@ public sealed class LatencyAwareScheduler : IRequestScheduler
         }
     }
 
-    // ===== Helpers =====
-
     private void ExpireTimedOut(DateTimeOffset now, TimeSpan timeout)
     {
         if (timeout == Timeout.InfiniteTimeSpan) return;
         ExpireFrom(_fast);
         ExpireFrom(_slow);
 
-        void ExpireFrom(LinkedList<ConversationState> q)
+        void ExpireFrom(LinkedList<ConversationState> queue)
         {
-            while (q.First is { } n && now - n.Value.EnqueuedAt!.Value > timeout)
+            var node = queue.First;
+            while (node is not null)
             {
-                q.RemoveFirst();
-                _index.Remove(n.Value.ConnectionId);
-                Interlocked.Increment(ref _totalRejected);
-                RejectState(n.Value, "زمان انتظار در صف به پایان رسید.");
-                _logger.LogWarning(
-                    "درخواست {ConnectionId} به دلیل timeout از صف حذف شد.",
-                    n.Value.ConnectionId);
+                var next = node.Next;
+                if (node.Value.EnqueuedAt is { } enqueuedAt && now - enqueuedAt > timeout)
+                {
+                    queue.Remove(node);
+                    _index.Remove(node.Value.ConnectionId);
+                    Interlocked.Increment(ref _totalRejected);
+                    RejectState(node.Value, "زمان انتظار در صف به پایان رسید.");
+                    _logger.LogWarning("درخواست {ConnectionId} به دلیل timeout از صف حذف شد.", node.Value.ConnectionId);
+                }
+                node = next;
             }
         }
     }

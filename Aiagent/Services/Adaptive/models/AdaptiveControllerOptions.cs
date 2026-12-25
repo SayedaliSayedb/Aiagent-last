@@ -37,6 +37,12 @@ public sealed class AdaptiveControllerOptions
     public double RlsForgettingFactor { get; set; } = 0.99;
     public double RlsInitialCovariance { get; set; } = 1000;
 
+    public bool GoodputOptimizationEnabled { get; set; } = true;
+    public double GoodputTieToleranceRatio { get; set; } = 0.02;
+    public int MaxConcurrencyChangePerStep { get; set; } = 1;
+    public double PredictionConfidenceZ { get; set; } = 0.75;
+    public double MaxKvPressureEventsPer100Requests { get; set; } = 1.0;
+
     public int MaxObservations { get; set; } = 10000;
 
     public bool IsValid(out string error)
@@ -52,6 +58,10 @@ public sealed class AdaptiveControllerOptions
         if (FeedbackDelaySeconds < 0) { error = "FeedbackDelaySeconds must be >= 0."; return false; }
         if (TargetP95TtftMs <= 0 || TargetP95TpotMs <= 0)
         { error = "SLO targets must be > 0."; return false; }
+        if (GoodputTieToleranceRatio < 0 || GoodputTieToleranceRatio > 0.5 || MaxConcurrencyChangePerStep < 1 ||
+            PredictionConfidenceZ < 0 || PredictionConfidenceZ > 3 ||
+            MaxKvPressureEventsPer100Requests < 0 || MaxKvPressureEventsPer100Requests > 100)
+        { error = "Goodput objective settings are invalid."; return false; }
         if (RlsForgettingFactor <= 0 || RlsForgettingFactor > 1)
         { error = "RlsForgettingFactor must be in (0, 1]."; return false; }
         if (GpuMemorySoftLimitRatio <= 0 || GpuMemorySoftLimitRatio >= 1 ||
