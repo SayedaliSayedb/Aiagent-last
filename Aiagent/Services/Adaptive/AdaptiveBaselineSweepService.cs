@@ -67,11 +67,14 @@ public sealed class AdaptiveBaselineSweepService
             if (_runs.Values.Any(r => r.Status == BaselineSweepStatus.Running))
                 throw new InvalidOperationException("Another sweep is already running.");
 
-            var maxAllowed = _state.MaxConcurrency;
-            if (request.MinLevel < 1 || request.MaxLevel > maxAllowed)
-                throw new ArgumentException($"Levels must be between 1 and {maxAllowed}.");
+            if (request.MinLevel < 1 || request.MaxLevel < 1)
+                throw new ArgumentException("MinLevel and MaxLevel must be at least 1.");
             if (request.MinLevel > request.MaxLevel)
                 throw new ArgumentException("MinLevel must be <= MaxLevel.");
+            if (request.MaxLevel > LoadTestService.MaxSupportedConcurrency)
+                throw new ArgumentException(
+                    $"MaxLevel cannot exceed {LoadTestService.MaxSupportedConcurrency} virtual users. " +
+                    "This is the load-test runner capacity, not the active GPU conversation limit.");
             if (request.RequestsPerLevel < 5 || request.RequestsPerLevel > 500)
                 throw new ArgumentException("RequestsPerLevel must be in [5, 500].");
 

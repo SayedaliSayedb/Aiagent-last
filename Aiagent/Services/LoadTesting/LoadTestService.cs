@@ -8,6 +8,7 @@ namespace Aiagent.Services.LoadTesting;
 
 public sealed class LoadTestService
 {
+    public const int MaxSupportedConcurrency = 64;
     private readonly ILogger<LoadTestService> _logger;
     private readonly SchedulingState _schedState;
     private readonly KvCachePolicyState _kvState;
@@ -43,8 +44,10 @@ public sealed class LoadTestService
             if (_runs.Values.Any(r => r.Status == LoadTestStatus.Running))
                 throw new InvalidOperationException("یک آزمون بار دیگر در حال اجراست؛ ابتدا پایان آن را مشاهده کنید.");
 
-            if (request.Concurrency is < 1 or > 64)
-                throw new ArgumentOutOfRangeException(nameof(request.Concurrency), "Concurrency باید بین 1 و 64 باشد.");
+            if (request.Concurrency < 1 || request.Concurrency > MaxSupportedConcurrency)
+                throw new ArgumentOutOfRangeException(
+                    nameof(request.Concurrency),
+                    $"Concurrency باید بین 1 و {MaxSupportedConcurrency} کاربر مجازی باشد.");
             if (request.RequestsPerUser is < 1 or > 50)
                 throw new ArgumentOutOfRangeException(nameof(request.RequestsPerUser), "تعداد درخواست هر کاربر باید بین 1 و 50 باشد.");
             if (request.TimeoutSeconds is < 5 or > 900)
