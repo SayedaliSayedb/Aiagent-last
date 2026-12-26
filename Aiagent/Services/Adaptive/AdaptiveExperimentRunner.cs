@@ -1,4 +1,4 @@
-﻿using Aiagent.Services.Adaptive.models;
+using Aiagent.Services.Adaptive.models;
 using Aiagent.Services.LoadTesting;
 using System.Collections.Concurrent;
 
@@ -84,7 +84,8 @@ public sealed class AdaptiveExperimentRunner
             run.CurrentScenario = "Fixed";
             _state.SweepLock = true;
             _state.TrySetMode("Fallback", out _); // Fallback + SweepLock = Target ثابت می‌ماند
-            _state.SetTargetConcurrency(run.Request.FixedTarget, "experiment: fixed baseline", "experiment");
+            _state.SetTargetConcurrency(run.Request.FixedTarget,
+                "experiment: fixed baseline", "experiment", countAsControlChange: false);
             var fixedResult = await RunScenarioAsync(run, "Fixed", baseUrl, ct, enableChunkedPrefill: false);
             run.Results.Add(fixedResult);
 
@@ -94,6 +95,8 @@ public sealed class AdaptiveExperimentRunner
             run.CurrentScenario = "Threshold";
             _state.SweepLock = false;
             _state.TrySetMode("Fallback", out _);
+            _state.SetTargetConcurrency(run.Request.FixedTarget,
+                "experiment: Threshold starting target restored", "experiment", countAsControlChange: false);
             var thresholdResult = await RunScenarioAsync(run, "Threshold", baseUrl, ct, enableChunkedPrefill: false);
             run.Results.Add(thresholdResult);
 
@@ -103,6 +106,8 @@ public sealed class AdaptiveExperimentRunner
             run.CurrentScenario = "Adaptive";
             _state.SweepLock = false;
             _state.TrySetMode("Adaptive", out _);
+            _state.SetTargetConcurrency(run.Request.FixedTarget,
+                "experiment: Adaptive starting target restored", "experiment", countAsControlChange: false);
             var adaptiveResult = await RunScenarioAsync(run, "Adaptive", baseUrl, ct, enableChunkedPrefill: false);
             run.Results.Add(adaptiveResult);
 
@@ -110,6 +115,8 @@ public sealed class AdaptiveExperimentRunner
 
             run.CurrentScenario = "Adaptive+ChunkedPrefill";
             _state.TrySetMode("Adaptive", out _);
+            _state.SetTargetConcurrency(run.Request.FixedTarget,
+                "experiment: Adaptive+ChunkedPrefill starting target restored", "experiment", countAsControlChange: false);
             var adaptiveChunkedResult = await RunScenarioAsync(
                 run, "Adaptive+ChunkedPrefill", baseUrl, ct, enableChunkedPrefill: true);
             run.Results.Add(adaptiveChunkedResult);

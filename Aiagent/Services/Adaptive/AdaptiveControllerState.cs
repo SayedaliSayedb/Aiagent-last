@@ -162,7 +162,7 @@ public sealed class AdaptiveControllerState
         FireAction(action);
     }
 
-    public int SetTargetConcurrency(int target, string decision, string? source = null)
+    public int SetTargetConcurrency(int target, string decision, string? source = null, bool countAsControlChange = true)
     {
         ControlAction? action = null;
         int result;
@@ -176,7 +176,7 @@ public sealed class AdaptiveControllerState
             result = clamped;
             if (previous != clamped)
             {
-                _totalControlChanges++;
+                if (countAsControlChange) _totalControlChanges++;
                 action = new ControlAction
                 {
                     Sequence = ++_actionSequence,
