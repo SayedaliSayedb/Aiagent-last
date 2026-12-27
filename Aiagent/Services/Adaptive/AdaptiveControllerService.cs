@@ -285,8 +285,6 @@ public sealed class AdaptiveControllerService : BackgroundService
             P95TpotMs = snapshot.TrainingP95TpotMs
         };
 
-        // A high request-failure ratio is a hard safety signal. Do not let an
-        // optimistic latency model increase admission while requests are failing.
         if (snapshot.FailureRate >= 0.20)
         {
             _healthyWindows = 0;
