@@ -53,6 +53,12 @@ public sealed class AdaptiveBaselineSweepService
         foreach (var r in runs)
         {
             if (r is null || string.IsNullOrEmpty(r.SweepId)) continue;
+            if (r.Status == BaselineSweepStatus.Running)
+            {
+                r.Status = BaselineSweepStatus.Failed;
+                r.Error = "The application restarted before this sweep completed.";
+                r.CompletedAt ??= DateTimeOffset.UtcNow;
+            }
             _runs[r.SweepId] = r;
         }
         _logger.LogInformation("Restored {N} baseline sweep(s) from persistence.", runs.Count);
@@ -97,12 +103,19 @@ public sealed class AdaptiveBaselineSweepService
 
             var previousMode = _state.Mode;
             var sweepId = Guid.NewGuid().ToString("N")[..10];
-            var run = new BaselineSweepRun { SweepId = sweepId, Request = request };
-            run.Cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            var run = new BaselineSweepRun
+            {
+                SweepId = sweepId,
+                Request = request,
+                Status = BaselineSweepStatus.Running
+            };
+            // پس از پذیرفته شدن Sweep، عمر Job مستقل از اتصال HTTP است.
+            run.Cts = new CancellationTokenSource();
+            var sweepToken = run.Cts.Token;
             _runs[sweepId] = run;
 
             _ = Task.Run(
-                () => ExecuteSweepAsync(run, baseUrl, previousMode, run.Cts.Token),
+                () => ExecuteSweepAsync(run, baseUrl, previousMode, sweepToken),
                 CancellationToken.None);
 
             return run;
@@ -117,8 +130,10 @@ public sealed class AdaptiveBaselineSweepService
     {
         var run = GetRun(sweepId);
         if (run?.Status != BaselineSweepStatus.Running) return false;
-        try { run.Cts?.Cancel(); return true; }
-        catch { return false; }
+        var cts = run.Cts;
+        if (cts is null) return false;
+        try { cts.Cancel(); return true; }
+        catch (ObjectDisposedException) { return false; }
     }
 
     private async Task ExecuteSweepAsync(
@@ -143,12 +158,20 @@ public sealed class AdaptiveBaselineSweepService
             {
                 ct.ThrowIfCancellationRequested();
                 run.CurrentLevel = level;
+                run.CurrentLevelCompletedRequests = 0;
+                run.CurrentLevelTotalRequests = 0;
 
                 _state.SetTargetConcurrency(level, $"baseline sweep: level {level}", source: "sweep");
                 _logger.LogInformation("Sweep {Id}: level {L} starting.", run.SweepId, level);
 
                 var result = await RunLevelAsync(run, level, baseUrl, ct);
-                run.Results.Add(result);
+                lock (run.Results) run.Results.Add(result);
+
+                if (result.Error?.Contains("cancellation is still pending", StringComparison.OrdinalIgnoreCase) == true)
+                {
+                    throw new InvalidOperationException(
+                        $"سطح {level} متوقف نشد و اجرای فرزند هنوز فعال است؛ برای جلوگیری از هم‌پوشانی آزمایش‌ها، Sweep ادامه داده نشد.");
+                }
 
                 if (result.Error is null)
                 {
@@ -193,6 +216,9 @@ public sealed class AdaptiveBaselineSweepService
         finally
         {
             _state.SweepLock = false;
+
+            run.Cts?.Dispose();
+            run.Cts = null;
 
             if (run.Request.RestorePreviousMode)
             {
@@ -268,23 +294,55 @@ public sealed class AdaptiveBaselineSweepService
         {
             return new BaselineLevelResult { Concurrency = level, Error = ex.Message };
         }
+        run.CurrentLevelCompletedRequests = Volatile.Read(ref loadRun.CompletedRequests);
+        run.CurrentLevelTotalRequests = loadRun.TotalRequests;
         var hardDeadline = DateTimeOffset.UtcNow.AddSeconds(
             (run.Request.PerRequestTimeoutSeconds + 10) * perUser + 120);
 
-        while (loadRun.Status == LoadTestStatus.Running && DateTimeOffset.UtcNow < hardDeadline)
+        try
         {
-            ct.ThrowIfCancellationRequested();
-            await Task.Delay(500, ct);
+            while (loadRun.Status == LoadTestStatus.Running && DateTimeOffset.UtcNow < hardDeadline)
+            {
+                ct.ThrowIfCancellationRequested();
+                run.CurrentLevelCompletedRequests = Volatile.Read(ref loadRun.CompletedRequests);
+                await Task.Delay(500, ct);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            _loadTest.Cancel(loadRun.RunId);
+            await WaitForLoadTestStopAsync(loadRun, TimeSpan.FromSeconds(12));
+            throw;
         }
 
+        run.CurrentLevelCompletedRequests = Volatile.Read(ref loadRun.CompletedRequests);
         if (loadRun.Status == LoadTestStatus.Running)
+        {
+            _logger.LogWarning(
+                "Sweep {Id}: level {L} reached hard deadline; cancelling child LoadTest {LoadRunId}.",
+                run.SweepId, level, loadRun.RunId);
+            _loadTest.Cancel(loadRun.RunId);
+            await WaitForLoadTestStopAsync(loadRun, TimeSpan.FromSeconds(12));
+
+            return new BaselineLevelResult
+            {
+                Concurrency = level,
+                PlannedRequests = level * perUser,
+                CompletedRequests = loadRun.CompletedRequests,
+                Error = loadRun.Status == LoadTestStatus.Running
+                    ? "Level exceeded hard deadline; child LoadTest cancellation is still pending."
+                    : "Level exceeded hard deadline; child LoadTest was cancelled."
+            };
+        }
+
+        if (loadRun.Status == LoadTestStatus.Cancelled)
         {
             return new BaselineLevelResult
             {
                 Concurrency = level,
                 PlannedRequests = level * perUser,
                 CompletedRequests = loadRun.CompletedRequests,
-                Error = "Level exceeded hard deadline."
+                Error = loadRun.Error ?? "Child LoadTest was cancelled."
             };
         }
 
@@ -337,9 +395,18 @@ public sealed class AdaptiveBaselineSweepService
         };
     }
 
+    private static async Task WaitForLoadTestStopAsync(LoadTestRun loadRun, TimeSpan timeout)
+    {
+        var deadline = DateTimeOffset.UtcNow + timeout;
+        while (loadRun.Status == LoadTestStatus.Running && DateTimeOffset.UtcNow < deadline)
+            await Task.Delay(200);
+    }
+
     private void EstimateSaturation(BaselineSweepRun run)
     {
-        var valid = run.Results.Where(r => r.Error == null && r.Successful > 0).ToList();
+        BaselineLevelResult[] snapshot;
+        lock (run.Results) snapshot = run.Results.ToArray();
+        var valid = snapshot.Where(r => r.Error == null && r.Successful > 0).ToList();
         if (valid.Count == 0) return;
 
         var best = valid.OrderByDescending(r => r.GoodputRps).First();

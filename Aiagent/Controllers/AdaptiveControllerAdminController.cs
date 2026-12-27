@@ -138,20 +138,28 @@ public sealed class AdaptiveControllerAdminController : ControllerBase
         return Ok(new { success = true, message = "Cancel requested." });
     }
 
-    private static object ToSummary(BaselineSweepRun run) => new
+    private static object ToSummary(BaselineSweepRun run)
     {
-        sweepId = run.SweepId,
-        status = run.Status.ToString(),
-        startedAt = run.StartedAt,
-        completedAt = run.CompletedAt,
-        currentLevel = run.CurrentLevel,
-        error = run.Error,
-        request = run.Request,
-        results = run.Results,
-        estimatedSaturationConcurrency = run.EstimatedSaturationConcurrency,
-        estimatedMaxGoodputLevel = run.EstimatedMaxGoodputLevel,
-        estimatedMaxGoodputRps = run.EstimatedMaxGoodputRps
-    };
+        BaselineLevelResult[] results;
+        lock (run.Results) results = run.Results.ToArray();
+
+        return new
+        {
+            sweepId = run.SweepId,
+            status = run.Status.ToString(),
+            startedAt = run.StartedAt,
+            completedAt = run.CompletedAt,
+            currentLevel = run.CurrentLevel,
+            currentLevelCompletedRequests = run.CurrentLevelCompletedRequests,
+            currentLevelTotalRequests = run.CurrentLevelTotalRequests,
+            error = run.Error,
+            request = run.Request,
+            results,
+            estimatedSaturationConcurrency = run.EstimatedSaturationConcurrency,
+            estimatedMaxGoodputLevel = run.EstimatedMaxGoodputLevel,
+            estimatedMaxGoodputRps = run.EstimatedMaxGoodputRps
+        };
+    }
 }
 
 public sealed record SetAdaptiveModeRequest(string Mode);

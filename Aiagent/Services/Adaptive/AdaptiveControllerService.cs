@@ -19,6 +19,7 @@ public sealed class AdaptiveControllerService : BackgroundService
     private readonly RlsEstimator _tpotEstimator;
     private readonly RlsEstimator _goodputEstimator;
     private readonly RlsEstimator _kvPressureEstimator;
+    private readonly object _trainingGate = new();
     private readonly HashSet<int> _trainedConcurrencyLevels = new();
     private readonly Dictionary<int, long> _lastTrainingSequencesByConcurrency = new();
     private readonly Dictionary<int, double> _lastTtftNormByConcurrency = new();
@@ -61,6 +62,38 @@ public sealed class AdaptiveControllerService : BackgroundService
         _kvPressureEstimator = new RlsEstimator(FeatureCount, bootstrap.RlsForgettingFactor, bootstrap.RlsInitialCovariance);
     }
 
+    /// <summary>
+    /// Clear learned coefficients and replay the retained hardware-compatible raw measurements
+    /// after AutoTune derives fresh local latency guardrails.
+    /// Call only while AdaptiveControllerState.SweepLock is enabled.
+    /// </summary>
+    public void ResetLearningStateForCalibration()
+    {
+        if (!_state.SweepLock)
+            throw new InvalidOperationException("Learning can only be reset while the controller sweep lock is enabled.");
+
+        lock (_trainingGate)
+        {
+            _ttftEstimator.Reset();
+            _tpotEstimator.Reset();
+            _goodputEstimator.Reset();
+            _kvPressureEstimator.Reset();
+            _trainedConcurrencyLevels.Clear();
+            _lastTrainingSequencesByConcurrency.Clear();
+            _lastTtftNormByConcurrency.Clear();
+            _lastTpotNormByConcurrency.Clear();
+            _lastGoodputNormByConcurrency.Clear();
+            _lastKvPressureNormByConcurrency.Clear();
+            _healthyWindows = 0;
+            _lastPredictedGoodputRps = null;
+            _lastPredictedTtftUpperBoundMs = null;
+            _lastPredictedTpotUpperBoundMs = null;
+            _lastPredictedGoodputLowerBoundRps = null;
+            _lastPredictedKvPressureUpperBound = null;
+        }
+        _logger.LogInformation("Adaptive RLS estimators were reset; retained raw observations will be replayed against the newly calibrated SLO targets.");
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         if (!_config.Defaults.IsValid(out var validationError))
@@ -98,6 +131,8 @@ public sealed class AdaptiveControllerService : BackgroundService
     {
         var cfg = _config.Current;
         var gpu = await _gpuProvider.GetSnapshotAsync(cancellationToken);
+        lock (_trainingGate)
+        {
         var currentTarget = _state.TargetConcurrency;
         var snapshot = _telemetry.GetSnapshot(
             cfg.MetricsWindowSeconds,
@@ -108,7 +143,19 @@ public sealed class AdaptiveControllerService : BackgroundService
             cfg.MinSamplesForModelUpdate,
             _lastTrainingSequencesByConcurrency);
 
-        UpdateEstimators(snapshot, cfg);
+        // During a controlled sweep, freeze model training as well as actuation.
+        // This ensures baseline-derived SLO targets are established before samples
+        // are consumed by RLS; the full history is replayed after the sweep unlocks.
+        if (!_state.SweepLock)
+        {
+            lock (_trainingGate)
+            {
+                // ResetLearningStateForCalibration uses the same gate; no reset can
+                // interleave with dictionary updates or RLS replay.
+                if (!_state.SweepLock)
+                    UpdateEstimators(snapshot, cfg);
+            }
+        }
 
         var gpuMemoryRatio = gpu.Available ? gpu.MemoryUsedRatio : null;
         var gpuEmergency = gpuMemoryRatio.HasValue && gpuMemoryRatio.Value >= cfg.GpuMemoryEmergencyRatio;
@@ -225,6 +272,7 @@ public sealed class AdaptiveControllerService : BackgroundService
             gpuMemoryRatio?.ToString("P1") ?? "n/a",
             _chunkedPrefillState.CurrentChunkSizeCharacters,
             decision);
+        }
     }
 
     private string RunAdaptiveDecision(
@@ -236,6 +284,15 @@ public sealed class AdaptiveControllerService : BackgroundService
             P95TtftMs = snapshot.TrainingP95TtftMs,
             P95TpotMs = snapshot.TrainingP95TpotMs
         };
+
+        // A high request-failure ratio is a hard safety signal. Do not let an
+        // optimistic latency model increase admission while requests are failing.
+        if (snapshot.FailureRate >= 0.20)
+        {
+            _healthyWindows = 0;
+            var saferTarget = Math.Max(_state.MinConcurrency, currentTarget - 1);
+            return ApplyTarget(saferTarget, $"failure-guard({snapshot.FailureRate:P0})", cfg);
+        }
 
         var modelCandidate = cfg.GoodputOptimizationEnabled && IsModelReady(cfg)
             ? ChooseGoodputTarget(snapshot, gpu, cfg)
@@ -286,6 +343,14 @@ public sealed class AdaptiveControllerService : BackgroundService
             var previousKvPressureNorm = _lastKvPressureNormByConcurrency.GetValueOrDefault(level, 0.0);
             var kvPressureFeatures = BuildFeatures(level, batch.AverageArrivalRatePerSecond,
                 batch.AverageQueueDepth, batch.AveragePromptTokens, batch.AverageOutputTokens, previousKvPressureNorm);
+
+            if (batch.SuccessfulSampleCount < 3)
+            {
+                // Consume failure-heavy batches so the same bad samples are not
+                // reconsidered on every control tick. They do not update latency RLS.
+                _lastTrainingSequencesByConcurrency[level] = batch.LatestSequence;
+                continue;
+            }
 
             var ttftUpdated = _ttftEstimator.Update(ttftFeatures, batch.P95TtftMs, level);
             var tpotUpdated = _tpotEstimator.Update(tpotFeatures, batch.P95TpotMs, level);
@@ -432,7 +497,12 @@ public sealed class AdaptiveControllerService : BackgroundService
         var tpotComfortable = snapshot.P95TpotMs.HasValue &&
             snapshot.P95TpotMs.Value < cfg.TargetP95TpotMs * (1 - cfg.TpotDeadbandRatio);
 
-        if (tpotHigh)
+        if (snapshot.FailureRate >= 0.20)
+        {
+            _healthyWindows = 0;
+            next = Math.Max(_state.MinConcurrency, current - 1);
+        }
+        else if (tpotHigh)
         {
             _healthyWindows = 0;
             next = Math.Max(_state.MinConcurrency, current - 1);
@@ -574,6 +644,7 @@ public sealed class AdaptiveControllerService : BackgroundService
             GoodputModelMae = _goodputEstimator.UpdateCount > 0 ? _goodputEstimator.MeanAbsoluteError : null,
             SloGoodputRps = snapshot.SloGoodputRps,
             SloPassRate = snapshot.SloPassRate,
+            FailureRate = snapshot.FailureRate,
             PredictedGoodputRps = _lastPredictedGoodputRps,
             PredictedTtftUpperBoundMs = _lastPredictedTtftUpperBoundMs,
             PredictedTpotUpperBoundMs = _lastPredictedTpotUpperBoundMs,

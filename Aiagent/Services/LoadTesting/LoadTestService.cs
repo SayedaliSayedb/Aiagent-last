@@ -32,6 +32,14 @@ public sealed class LoadTestService
     public LoadTestRun? GetRun(string runId)
         => _runs.TryGetValue(runId, out var r) ? r : null;
 
+    public bool Cancel(string runId)
+    {
+        if (!_runs.TryGetValue(runId, out var run) || run.Status != LoadTestStatus.Running)
+            return false;
+        try { run.Cts?.Cancel(); return true; }
+        catch (ObjectDisposedException) { return false; }
+    }
+
     public IReadOnlyList<LoadTestRun> GetAllRuns()
         => _runs.Values.OrderByDescending(r => r.StartedAt).ToList();
 
@@ -52,8 +60,12 @@ public sealed class LoadTestService
                 throw new ArgumentOutOfRangeException(nameof(request.RequestsPerUser), "تعداد درخواست هر کاربر باید بین 1 و 50 باشد.");
             if (request.TimeoutSeconds is < 5 or > 900)
                 throw new ArgumentOutOfRangeException(nameof(request.TimeoutSeconds), "Timeout باید بین 5 تا 900 ثانیه باشد.");
-            if ((long)request.Concurrency * request.RequestsPerUser > 3200)
-                throw new ArgumentOutOfRangeException(nameof(request), "تعداد کل درخواست‌ها از سقف 3200 بیشتر است.");
+            if (!double.IsFinite(request.ArrivalRatePerSecond) || request.ArrivalRatePerSecond < 0 || request.ArrivalRatePerSecond > 100)
+                throw new ArgumentOutOfRangeException(nameof(request.ArrivalRatePerSecond), "نرخ ورود باید بین صفر و 100 درخواست در ثانیه باشد.");
+            var requestedTotal = request.TotalRequestCount > 0
+                ? request.TotalRequestCount : request.Concurrency * request.RequestsPerUser;
+            if (requestedTotal < 1 || requestedTotal > 3200)
+                throw new ArgumentOutOfRangeException(nameof(request.TotalRequestCount), "تعداد کل درخواست‌ها باید بین 1 و 3200 باشد.");
 
             // 1) Snapshot وضعیت تاگل‌ها
             var prevSched = _schedState.Enabled;
@@ -76,7 +88,7 @@ public sealed class LoadTestService
             if (prompts.Count == 0)
                 prompts.Add("Hello, introduce yourself briefly.");
 
-            var total = request.Concurrency * request.RequestsPerUser;
+            var total = requestedTotal;
 
             var run = new LoadTestRun
             {
@@ -97,44 +109,64 @@ public sealed class LoadTestService
             // 4) اجرای async (background). تمام نتایج هر درخواست پیش از پایان run جمع می‌شوند.
             _ = Task.Run(async () =>
             {
-                // هر کاربر درخواست‌ها را به‌صورت ترتیبی می‌فرستد؛ مهلت کلی باید تعداد درخواست‌های هر کاربر را هم لحاظ کند.
-                var overallTimeoutSeconds = (long)request.TimeoutSeconds * request.RequestsPerUser + 30L;
-                using var overallCts = new CancellationTokenSource(
-                    TimeSpan.FromSeconds(overallTimeoutSeconds));
-
-                var tasks = Enumerable.Range(0, request.Concurrency)
-                    .Select(userIndex => RunVirtualUserAsync(
-                        run, userIndex, baseUrl, prompts, overallCts.Token))
-                    .ToArray();
-                var allTasks = Task.WhenAll(tasks);
+                var expectedArrivalSeconds = request.ArrivalRatePerSecond > 0
+                    ? (long)Math.Ceiling(total / request.ArrivalRatePerSecond) : 0L;
+                // Poisson arrivals have a long-tail completion time. Four standard
+                // deviations avoid cancelling a valid low-rate open-loop run merely
+                // because its exponential gaps were longer than their mean.
+                var arrivalTailSeconds = request.ArrivalRatePerSecond > 0
+                    ? (long)Math.Ceiling(4.0 * Math.Sqrt(total) / request.ArrivalRatePerSecond)
+                    : 0L;
+                var overallTimeoutSeconds = Math.Clamp(
+                    Math.Max((long)request.TimeoutSeconds * Math.Max(1, request.RequestsPerUser) + 30L,
+                        expectedArrivalSeconds + arrivalTailSeconds + request.TimeoutSeconds + 60L), 60L, 7200L);
+                using var overallCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                run.Cts = overallCts;
+                overallCts.CancelAfter(TimeSpan.FromSeconds(overallTimeoutSeconds));
 
                 try
                 {
-                    await allTasks.WaitAsync(overallCts.Token);
+                    if (request.ArrivalRatePerSecond > 0)
+                    {
+                        await RunOpenLoopAsync(run, baseUrl, prompts, overallCts.Token);
+                    }
+                    else
+                    {
+                        var tasks = Enumerable.Range(0, request.Concurrency)
+                            .Select(userIndex =>
+                            {
+                                var count = total / request.Concurrency + (userIndex < total % request.Concurrency ? 1 : 0);
+                                return RunVirtualUserAsync(run, userIndex, baseUrl, prompts, count, overallCts.Token);
+                            })
+                            .ToArray();
+                        await Task.WhenAll(tasks).WaitAsync(overallCts.Token);
+                    }
+
                     run.Status = run.CompletedRequests == run.TotalRequests
                         ? LoadTestStatus.Completed
-                        : LoadTestStatus.Failed;
-                    if (run.Status == LoadTestStatus.Failed)
+                        : (overallCts.IsCancellationRequested ? LoadTestStatus.Cancelled : LoadTestStatus.Failed);
+                    if (run.Status != LoadTestStatus.Completed)
                         run.Error = $"فقط {run.CompletedRequests} از {run.TotalRequests} درخواست ثبت شد.";
                 }
                 catch (OperationCanceledException) when (overallCts.IsCancellationRequested)
                 {
-                    run.Error = $"مهلت کلی آزمون تمام شد؛ {run.CompletedRequests} از {run.TotalRequests} درخواست ثبت شده است.";
-                    try { await allTasks; } catch { /* نتایج تکمیل‌شده حفظ می‌شوند */ }
-                    run.Status = LoadTestStatus.Failed;
+                    run.Status = ct.IsCancellationRequested ? LoadTestStatus.Cancelled : LoadTestStatus.Failed;
+                    run.Error = ct.IsCancellationRequested
+                        ? $"آزمون لغو شد؛ {run.CompletedRequests} از {run.TotalRequests} درخواست ثبت شده است."
+                        : $"مهلت کلی آزمون تمام شد؛ {run.CompletedRequests} از {run.TotalRequests} درخواست ثبت شده است.";
                 }
                 catch (Exception ex)
                 {
                     run.Error = ex.Message;
                     _logger.LogError(ex, "LoadTest {RunId} با خطا مواجه شد", run.RunId);
                     overallCts.Cancel();
-                    try { await allTasks.WaitAsync(TimeSpan.FromSeconds(10)); }
-                    catch { /* گزارش خطا را حفظ می‌کنیم؛ ممکن است بعضی درخواست‌ها کامل نشده باشند */ }
                     run.Status = LoadTestStatus.Failed;
                 }
                 finally
                 {
                     run.CompletedAt = DateTimeOffset.UtcNow;
+                    run.Cts?.Dispose();
+                    run.Cts = null;
                     _schedState.Enabled = prevSched;
                     _kvState.Enabled = prevKv;
                     _chunkedState.Enabled = prevChunk;
@@ -154,17 +186,111 @@ public sealed class LoadTestService
         }
     }
 
+    // Open-loop load: Poisson arrivals are dispatched independently from previous
+    // request completion. Each request owns a SignalR connection so a busy virtual
+    // user cannot silently move the scheduled arrival into a client-side queue.
+    private async Task RunOpenLoopAsync(
+        LoadTestRun run, string baseUrl, List<string> prompts, CancellationToken ct)
+    {
+        const int maxPreconnectedRequests = 128;
+        if (run.TotalRequests > maxPreconnectedRequests)
+            throw new InvalidOperationException(
+                $"برای Open-loop واقعی، حداکثر {maxPreconnectedRequests} درخواست در هر اجرا پشتیبانی می‌شود. تعداد درخواست را کاهش دهید یا از Closed-loop استفاده کنید.");
+
+        var connections = new HubConnection?[run.TotalRequests];
+        var tasks = new List<Task>(run.TotalRequests);
+        try
+        {
+            // Prepare all request-specific connections before starting the Poisson clock.
+            // This excludes connection-handshake delay from the offered-load schedule.
+            await Parallel.ForEachAsync(
+                Enumerable.Range(0, run.TotalRequests),
+                new ParallelOptions { CancellationToken = ct, MaxDegreeOfParallelism = 8 },
+                async (index, token) =>
+                {
+                    var connection = new HubConnectionBuilder()
+                        .WithUrl($"{baseUrl}/chatHub")
+                        .Build();
+                    try
+                    {
+                        await connection.StartAsync(token);
+                        connections[index] = connection;
+                    }
+                    catch
+                    {
+                        await connection.DisposeAsync();
+                        throw;
+                    }
+                });
+
+            var random = run.Request.RandomSeed == 0
+                ? new Random(HashCode.Combine(run.RunId, Environment.TickCount))
+                : new Random(run.Request.RandomSeed);
+
+            var scheduledTimestamp = Stopwatch.GetTimestamp();
+            var scheduledAt = DateTimeOffset.UtcNow;
+            for (var index = 0; index < run.TotalRequests; index++)
+            {
+                ct.ThrowIfCancellationRequested();
+                // A homogeneous Poisson process uses independent exponential gaps.
+                // Keep the intended due time separately from the actual dispatch time;
+                // otherwise timer overshoot would be hidden from GeneratorDelayMs.
+                var uniform = Math.Max(double.Epsilon, 1.0 - random.NextDouble());
+                var intervalSeconds = -Math.Log(uniform) / run.Request.ArrivalRatePerSecond;
+                scheduledTimestamp += (long)Math.Ceiling(intervalSeconds * Stopwatch.Frequency);
+                scheduledAt = scheduledAt.AddSeconds(intervalSeconds);
+
+                var remainingTicks = scheduledTimestamp - Stopwatch.GetTimestamp();
+                if (remainingTicks > 0)
+                    await Task.Delay(TimeSpan.FromSeconds(remainingTicks / (double)Stopwatch.Frequency), ct);
+
+                var requestIndex = index;
+                var connection = connections[index]
+                    ?? throw new InvalidOperationException($"SignalR connection for open-loop request {index} was not initialized.");
+                var prompt = prompts[index % prompts.Count];
+
+                // Dispatch immediately at the scheduled arrival; do not await earlier requests.
+                tasks.Add(DispatchAsync(requestIndex, prompt, connection, scheduledAt, scheduledTimestamp));
+            }
+
+            await Task.WhenAll(tasks);
+        }
+        finally
+        {
+            try { await Task.WhenAll(tasks); }
+            catch (Exception ex) { _logger.LogDebug(ex, "Open-loop request tasks ended during cancellation."); }
+            foreach (var connection in connections)
+            {
+                if (connection is null) continue;
+                try { await connection.StopAsync(); } catch { }
+                try { await connection.DisposeAsync(); } catch { }
+            }
+        }
+
+        async Task DispatchAsync(
+            int requestIndex, string prompt, HubConnection connection,
+            DateTimeOffset scheduledAt, long scheduledTimestamp)
+        {
+            var result = await RunSingleRequestAsync(
+                requestIndex, requestIndex, prompt, connection, run.Request, ct,
+                scheduledAt, scheduledTimestamp);
+            lock (run.Results) run.Results.Add(result);
+            Interlocked.Increment(ref run.CompletedRequests);
+        }
+    }
+
+
     // ========================================================
     // یک virtual user: چند درخواست متوالی
     // ========================================================
     private async Task RunVirtualUserAsync(
         LoadTestRun run, int userIndex, string baseUrl,
-        List<string> prompts, CancellationToken ct)
+        List<string> prompts, int requestsToRun, CancellationToken ct)
     {
         HubConnection? connection = null;
         try
         {
-            for (int i = 0; i < run.Request.RequestsPerUser; i++)
+            for (int i = 0; i < requestsToRun; i++)
             {
                 if (ct.IsCancellationRequested)
                     break;
@@ -204,13 +330,15 @@ public sealed class LoadTestService
 
     private async Task<LoadTestResult> RunSingleRequestAsync(
         int userIndex, int requestIndex, string prompt,
-        HubConnection conn, LoadTestRequest request, CancellationToken ct)
+        HubConnection conn, LoadTestRequest request, CancellationToken ct,
+        DateTimeOffset? scheduledAt = null, long? scheduledTimestamp = null)
     {
         var result = new LoadTestResult
         {
             UserIndex = userIndex,
             RequestIndex = requestIndex,
             Prompt = prompt,
+            ScheduledAt = scheduledAt,
             SentAt = DateTimeOffset.UtcNow
         };
 
@@ -254,8 +382,11 @@ public sealed class LoadTestService
 
             if (conn.State != HubConnectionState.Connected)
                 await conn.StartAsync(timeoutCts.Token);
-            result.SentAt = DateTimeOffset.UtcNow;
             requestStartTimestamp = Stopwatch.GetTimestamp();
+            result.GeneratorDelayMs = scheduledTimestamp.HasValue
+                ? Math.Max(0, Stopwatch.GetElapsedTime(scheduledTimestamp.Value, requestStartTimestamp).TotalMilliseconds)
+                : 0;
+            result.SentAt = DateTimeOffset.UtcNow;
             result.WasDispatched = true;
 
             // درخواست اختصاصی تست، system prompt انتخاب‌شده را نیز به مدل می‌دهد.
@@ -289,6 +420,8 @@ public sealed class LoadTestService
                 result.OutputTokens = Math.Max(0, completionInfo.OutputTokens);
                 result.OutputTokenCountComplete = true;
                 result.ServerTtftMs = Math.Max(0, completionInfo.ServerTtftMs);
+                result.ServerQueueWaitMs = Math.Max(0, completionInfo.QueueWaitMs);
+                result.InferenceTtftMs = Math.Max(0, completionInfo.InferenceTtftMs);
                 result.GenerationDurationMs = Math.Max(0, completionInfo.GenerationDurationMs);
                 result.TpotMs = Math.Max(0, completionInfo.TpotMs);
                 result.RequestTps = result.OutputTokens > 1 && result.GenerationDurationMs > 0
@@ -351,6 +484,8 @@ public sealed class LoadTestService
                 result.OutputTokens = Math.Max(0, completionInfo.OutputTokens);
                 result.OutputTokenCountComplete = true;
                 result.ServerTtftMs = Math.Max(0, completionInfo.ServerTtftMs);
+                result.ServerQueueWaitMs = Math.Max(0, completionInfo.QueueWaitMs);
+                result.InferenceTtftMs = Math.Max(0, completionInfo.InferenceTtftMs);
                 result.GenerationDurationMs = Math.Max(0, completionInfo.GenerationDurationMs);
                 result.TpotMs = Math.Max(0, completionInfo.TpotMs);
                 result.RequestTps = result.OutputTokens > 1 && result.GenerationDurationMs > 0

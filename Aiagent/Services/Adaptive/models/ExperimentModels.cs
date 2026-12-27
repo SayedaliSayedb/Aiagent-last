@@ -1,6 +1,6 @@
 ﻿namespace Aiagent.Services.Adaptive.models;
 
-public enum ExperimentStatus { Idle, Running, Completed, Failed }
+public enum ExperimentStatus { Idle, Running, Completed, Failed, Cancelled }
 
 public sealed record ExperimentRequest
 {

@@ -323,6 +323,12 @@ public class ChatHub : Hub
         var monotonicTtftMs = firstTimestamp.HasValue && promptTimestamp.HasValue
             ? Math.Max(0, Stopwatch.GetElapsedTime(promptTimestamp.Value, firstTimestamp.Value).TotalMilliseconds)
             : 0;
+        var monotonicQueueWaitMs = state.AdmittedTimestamp.HasValue && promptTimestamp.HasValue
+            ? Math.Max(0, Stopwatch.GetElapsedTime(promptTimestamp.Value, state.AdmittedTimestamp.Value).TotalMilliseconds)
+            : 0;
+        var monotonicInferenceTtftMs = firstTimestamp.HasValue && state.AdmittedTimestamp.HasValue
+            ? Math.Max(0, Stopwatch.GetElapsedTime(state.AdmittedTimestamp.Value, firstTimestamp.Value).TotalMilliseconds)
+            : 0;
         var monotonicTpotMs = outputTokens > 1 && monotonicGenerationMs > 0
             ? monotonicGenerationMs / (outputTokens - 1)
             : 0;
@@ -332,6 +338,8 @@ public class ChatHub : Hub
             OutputTokens = outputTokens,
             ErrorMessage = state.ErrorMessage,
             ServerTtftMs = monotonicTtftMs > 0 ? monotonicTtftMs : ttftMs,
+            QueueWaitMs = monotonicQueueWaitMs,
+            InferenceTtftMs = monotonicInferenceTtftMs,
             GenerationDurationMs = monotonicGenerationMs > 0 ? monotonicGenerationMs : generationMs,
             TpotMs = monotonicTpotMs > 0 ? monotonicTpotMs : tpotMs,
             CompletedAt = DateTimeOffset.UtcNow

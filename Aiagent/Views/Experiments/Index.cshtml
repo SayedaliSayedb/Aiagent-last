@@ -565,7 +565,7 @@
         const charts = { goodput: null, latency: null, slo: null };
         const MAX_POLL_MINUTES = 30;
         const POLL_INTERVAL_MS = 2000;
-        const SCENARIOS = ["Fixed", "Threshold", "Adaptive"];
+        const SCENARIOS = ["Fixed", "Threshold", "Adaptive", "Adaptive+ChunkedPrefill"];
 
         const elements = {
             concurrency: document.getElementById("concurrency"),
@@ -690,12 +690,13 @@
 
         function normalizeStatus(status) {
             if (typeof status === "number") {
-                return ["Idle", "Running", "Completed", "Failed"][status] || "Idle";
+                return ["Idle", "Running", "Completed", "Failed", "Cancelled"][status] || "Idle";
             }
             const normalized = String(status || "Idle").toLowerCase();
             if (normalized === "running") return "Running";
             if (normalized === "completed" || normalized === "complete" || normalized === "succeeded") return "Completed";
             if (normalized === "failed" || normalized === "error") return "Failed";
+            if (normalized === "cancelled" || normalized === "canceled") return "Cancelled";
             return "Idle";
         }
 
@@ -749,11 +750,11 @@
                 const status = normalizeStatus(run.status);
                 updateProgress(run, status);
 
-                if (status === "Completed" || status === "Failed") {
+                if (status === "Completed" || status === "Failed" || status === "Cancelled") {
                     stopPolling();
                     setBusy(false);
-                    elements.liveLabel.textContent = status === "Completed" ? "پایان موفق" : "آزمون ناموفق";
-                    elements.liveBadge.classList.toggle("is-failed", status === "Failed");
+                    elements.liveLabel.textContent = status === "Completed" ? "پایان موفق" : status === "Cancelled" ? "آزمون لغو شد" : "آزمون ناموفق";
+                    elements.liveBadge.classList.toggle("is-failed", status !== "Completed");
 
                     const results = Array.isArray(run.results) ? run.results : [];
                     if (results.length > 0) {
@@ -767,6 +768,9 @@
                             setStatus("آزمون پایان یافت، اما نتیجه‌ای از سرور دریافت نشد.", "error");
                             showError("فهرست نتایج خالی است. جزئیات اجرای آزمون را در اجراهای اخیر بررسی کنید.");
                         }
+                    } else if (status === "Cancelled") {
+                        setStatus("آزمون توسط کاربر یا سیستم لغو شد.", "error");
+                        if (run.error) showError(run.error);
                     } else {
                         const failure = run.error || "خطای نامشخص در اجرای سناریوها.";
                         setStatus("اجرای آزمون با خطا پایان یافت.", "error");
@@ -791,8 +795,8 @@
             const progress = Math.min(100, Math.round(((done + (currentIsRunning ? 0.35 : 0)) / SCENARIOS.length) * 100));
 
             elements.progressLabel.textContent = status === "Running"
-                ? `در حال اجرای سناریو: ${current || "در حال آماده‌سازی"} · ${done} از ۳ سناریو تکمیل شده`
-                : `وضعیت: ${status} · ${done} از ۳ سناریو تکمیل شده`;
+                ? `در حال اجرای سناریو: ${current || "در حال آماده‌سازی"} · ${done} از ۴ سناریو تکمیل شده`
+                : `وضعیت: ${status} · ${done} از ۴ سناریو تکمیل شده`;
             elements.progressBar.style.width = progress + "%";
             elements.progressTrack.setAttribute("aria-valuenow", String(progress));
 
@@ -1025,7 +1029,7 @@
 
         function scenarioColor(name) {
             const value = String(name || "").toLowerCase();
-            if (value === "adaptive") return { fill: "rgba(66, 212, 154, .68)", border: "#42d49a" };
+            if (value.startsWith("adaptive")) return { fill: "rgba(66, 212, 154, .68)", border: "#42d49a" };
             if (value === "threshold") return { fill: "rgba(182, 154, 255, .68)", border: "#b69aff" };
             return { fill: "rgba(255, 189, 91, .68)", border: "#ffbd5b" };
         }

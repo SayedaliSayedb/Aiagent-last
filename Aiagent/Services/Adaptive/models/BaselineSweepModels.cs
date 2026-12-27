@@ -50,6 +50,8 @@ public sealed class BaselineSweepRun
     public DateTimeOffset? CompletedAt { get; set; }
     public string? Error { get; set; }
     public int CurrentLevel { get; set; }
+    public int CurrentLevelCompletedRequests { get; set; }
+    public int CurrentLevelTotalRequests { get; set; }
     public List<BaselineLevelResult> Results { get; } = new();
     public int? EstimatedSaturationConcurrency { get; set; }
     public int? EstimatedMaxGoodputLevel { get; set; }

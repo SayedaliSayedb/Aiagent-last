@@ -803,7 +803,7 @@
                     $("progressBar").style.width = percentage + "%";
                     $("progress").setAttribute("aria-valuenow", String(Math.round(percentage)));
 
-                    if (status.status === "Completed" || status.status === "Failed") {
+                    if (status.status === "Completed" || status.status === "Failed" || status.status === "Cancelled") {
                         clearInterval(pollTimer);
                         await loadFinalResults();
                         await loadRunHistory();

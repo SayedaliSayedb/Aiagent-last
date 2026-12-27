@@ -1,4 +1,4 @@
-﻿using Aiagent.Hubs;
+using Aiagent.Hubs;
 using Aiagent.Middleware;
 using Aiagent.Services;
 using Aiagent.Services.Adaptive;
@@ -150,6 +150,8 @@ builder.Services.AddSingleton<AdaptiveExperimentRunner>();
 builder.Services.AddSingleton<AdaptiveControllerState>();
 builder.Services.AddSingleton<AdaptiveTelemetryStore>();
 builder.Services.AddSingleton<IGpuTelemetryProvider, NvidiaSmiGpuTelemetryProvider>();
+builder.Services.AddSingleton<AdaptiveTrainingHistoryPersistenceService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<AdaptiveTrainingHistoryPersistenceService>());
 
 builder.Services.Configure<KvCachePolicyOptions>(
     builder.Configuration.GetSection(KvCachePolicyOptions.SectionName));
@@ -163,6 +165,7 @@ builder.Services.AddOptions<ChunkedPrefillOptions>()
 builder.Services.AddSingleton<ChunkedPrefillState>();
 
 builder.Services.AddSingleton<LoadTestService>();
+builder.Services.AddSingleton<AdaptiveAutoTuningService>();
 
 builder.Services.Configure<PrefixSharingOptions>(
     builder.Configuration.GetSection(PrefixSharingOptions.SectionName));
@@ -190,7 +193,8 @@ builder.Services.AddSingleton(sp =>
         sp.GetRequiredService<AdaptiveControllerState>()));
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ChatCoordinator>());
 
-builder.Services.AddHostedService<AdaptiveControllerService>();
+builder.Services.AddSingleton<AdaptiveControllerService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<AdaptiveControllerService>());
 builder.Services.AddHostedService<TextAnalysisWorker>();
 
 builder.Services.AddControllersWithViews();

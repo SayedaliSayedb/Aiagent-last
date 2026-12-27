@@ -33,7 +33,7 @@ public sealed class NvidiaSmiGpuTelemetryProvider : IGpuTelemetryProvider
         };
 
         process.StartInfo.ArgumentList.Add($"--id={Math.Max(0, _options.GpuIndex)}");
-        process.StartInfo.ArgumentList.Add("--query-gpu=memory.used,memory.total,utilization.gpu");
+        process.StartInfo.ArgumentList.Add("--query-gpu=name,driver_version,memory.used,memory.total,utilization.gpu,temperature.gpu,power.draw,power.limit");
         process.StartInfo.ArgumentList.Add("--format=csv,noheader,nounits");
 
         try
@@ -57,10 +57,10 @@ public sealed class NvidiaSmiGpuTelemetryProvider : IGpuTelemetryProvider
             if (line is null) return GpuTelemetrySnapshot.Unavailable(_options.GpuIndex, "nvidia-smi returned no data.");
 
             var parts = line.Split(',').Select(p => p.Trim()).ToArray();
-            if (parts.Length < 3 ||
-                !long.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var used) ||
-                !long.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var total) ||
-                !double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var util) || total <= 0)
+            if (parts.Length < 5 ||
+                !long.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var used) ||
+                !long.TryParse(parts[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out var total) ||
+                !double.TryParse(parts[4], NumberStyles.Float, CultureInfo.InvariantCulture, out var util) || total <= 0)
             {
                 return GpuTelemetrySnapshot.Unavailable(_options.GpuIndex, $"Could not parse nvidia-smi output: {line}");
             }
@@ -69,10 +69,15 @@ public sealed class NvidiaSmiGpuTelemetryProvider : IGpuTelemetryProvider
             {
                 Available = true,
                 GpuIndex = _options.GpuIndex,
+                Name = parts[0],
+                DriverVersion = parts[1],
                 MemoryUsedMiB = used,
                 MemoryTotalMiB = total,
                 MemoryUsedRatio = Math.Clamp((double)used / total, 0, 1),
                 UtilizationPercent = Math.Clamp(util, 0, 100),
+                TemperatureCelsius = parts.Length > 5 ? ParseOptional(parts[5]) : null,
+                PowerDrawWatts = parts.Length > 6 ? ParseOptional(parts[6]) : null,
+                PowerLimitWatts = parts.Length > 7 ? ParseOptional(parts[7]) : null,
                 TimestampUtc = DateTimeOffset.UtcNow
             };
         }
@@ -93,6 +98,10 @@ public sealed class NvidiaSmiGpuTelemetryProvider : IGpuTelemetryProvider
             return GpuTelemetrySnapshot.Unavailable(_options.GpuIndex, ex.Message);
         }
     }
+
+    private static double? ParseOptional(string value)
+        => double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) &&
+           double.IsFinite(parsed) && parsed >= 0 ? parsed : null;
 
     private static void TryKill(Process process)
     {

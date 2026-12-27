@@ -219,7 +219,7 @@ public class ChatCoordinator : BackgroundService
 
 
             // وارد شدن controll-adaptive
-            _adaptiveTelemetry.RecordArrival(connectionId, RequestCost.ApproximateTokens(formatted));
+            _adaptiveTelemetry.RecordArrival(connectionId, RequestCost.ApproximateTokens(formatted), GetEffectiveAdmissionTarget());
 
             if (_schedulingState.Enabled || _adaptiveControllerState.IsActuating)
             {
@@ -242,6 +242,7 @@ public class ChatCoordinator : BackgroundService
                 newState.Conversation = conv;
                 newState.IsAdmitted = true;
                 newState.AdmittedAt = DateTimeOffset.UtcNow;
+                newState.AdmittedTimestamp = Stopwatch.GetTimestamp();
                 _adaptiveTelemetry.RecordAdmitted(connectionId, newState.AdmittedAt, GetEffectiveAdmissionTarget());
 
                 _conversations.TryAdd(connectionId, newState);
@@ -299,12 +300,14 @@ public class ChatCoordinator : BackgroundService
                 _schedulingOptions);
 
             state.Cost = cost;
-            _adaptiveTelemetry.RecordArrival(connectionId, RequestCost.ApproximateTokens(formatted));
+            _adaptiveTelemetry.RecordArrival(connectionId, RequestCost.ApproximateTokens(formatted), GetEffectiveAdmissionTarget());
 
             if (_schedulingState.Enabled || _adaptiveControllerState.IsActuating)
             {
                 state.PendingPrompt = formatted;
                 state.IsAdmitted = false;
+                state.AdmittedAt = null;
+                state.AdmittedTimestamp = null;
                 state.EnqueuedAt = DateTimeOffset.UtcNow;
 
                 _scheduler.Enqueue(state);
@@ -317,6 +320,7 @@ public class ChatCoordinator : BackgroundService
                 state.Conversation!.Prompt(formatted);
                 state.IsAdmitted = true;
                 state.AdmittedAt = DateTimeOffset.UtcNow;
+                state.AdmittedTimestamp = Stopwatch.GetTimestamp();
                 _adaptiveTelemetry.RecordAdmitted(connectionId, state.AdmittedAt, GetEffectiveAdmissionTarget());
                 _logger.LogInformation(
                     "پیام بعدی برای {ConnectionId} ثبت شد (turn={Turn}).",
@@ -350,6 +354,8 @@ public class ChatCoordinator : BackgroundService
     {
         if (_conversations.TryRemove(connectionId, out var state))
         {
+            if (!state.IsCompleted && state.PromptSubmittedTimestamp.HasValue)
+                _adaptiveTelemetry.RecordFailure(connectionId);
             _adaptiveTelemetry.ForgetPending(connectionId);
             _scheduler.Remove(connectionId);
             try { state.TokenChannel.Writer.TryComplete(); } catch { }
@@ -457,6 +463,7 @@ public class ChatCoordinator : BackgroundService
         var vocab = _executor.Context.NativeHandle.ModelHandle.Vocab;
         var lastTelemetry = DateTime.UtcNow;
         var telemetryTokens = 0;
+        var consecutiveDecodeFailures = 0;
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -489,12 +496,18 @@ public class ChatCoordinator : BackgroundService
                         .Any(c => c.Conversation != null
                                && c.Conversation.RequiresInference);
 
+                    if (!anyRequiresInference)
+                    {
+                        consecutiveDecodeFailures = 0;
+                    }
+
                     if (anyRequiresInference)
                     {
                         var result = await _executor.Infer(stoppingToken);
 
                         if (result == DecodeResult.NoKvSlot)
                         {
+                            consecutiveDecodeFailures = 0;
                             _logger.LogWarning("⚠️ KV cache پر شده است.");
                             _metrics.RecordNoKvSlot();
                             _adaptiveTelemetry.RecordKvPressureEvent(_adaptiveControllerState.TargetConcurrency);
@@ -511,10 +524,32 @@ public class ChatCoordinator : BackgroundService
 
                         if (result != DecodeResult.Ok)
                         {
+                            // Count every consecutive failed Decode, even if the native
+                            // result enum alternates. A changing error code must not
+                            // reset the watchdog and leave a poisoned batch spinning.
+                            consecutiveDecodeFailures++;
+                            _logger.LogWarning(
+                                "LLamaSharp Decode نتیجه ناموفق داد: {Result} (توالی خطا: {Count}).",
+                                result, consecutiveDecodeFailures);
+
+                            // A persistent failed batch may be re-queued by the native executor.
+                            // Do not spin forever with a live conversation and zero token output.
+                            if (consecutiveDecodeFailures >= 3)
+                            {
+                                var failedCount = FailInFlightConversations(
+                                    $"تولید پاسخ پس از سه تلاش متوالی در موتور LLamaSharp ناموفق بود. نتیجه Decode: {result}.");
+                                _logger.LogError(
+                                    "پس از سه خطای Decode متوالی، {Count} مکالمه با نتیجه {Result} متوقف شد.",
+                                    failedCount, result);
+
+                                consecutiveDecodeFailures = 0;
+                                            }
+
                             await Task.Delay(50, stoppingToken);
                             continue;
                         }
 
+                        consecutiveDecodeFailures = 0;
                         didWork = true;
                         telemetryTokens++;
                         _metrics.RecordBatch();
@@ -647,9 +682,46 @@ public class ChatCoordinator : BackgroundService
             catch (Exception ex)
             {
                 _logger.LogError(ex, "خطا در حلقه‌ی مرکزی");
+                consecutiveDecodeFailures++;
+                if (consecutiveDecodeFailures >= 3)
+                {
+                    await _executorLock.WaitAsync(stoppingToken);
+                    try
+                    {
+                        var failedCount = FailInFlightConversations(
+                            $"موتور inference پس از سه خطای متوالی متوقف شد: {ex.Message}");
+                        _logger.LogError(ex,
+                            "پس از سه خطای متوالی حلقه inference، {Count} مکالمه پاک‌سازی شد.", failedCount);
+                    }
+                    finally
+                    {
+                        _executorLock.Release();
+                    }
+                    consecutiveDecodeFailures = 0;
+                }
                 await Task.Delay(100, stoppingToken);
             }
         }
+    }
+
+    // Called only while _executorLock is held. Completing the channel lets ChatHub
+    // return StreamComplete/Error to the client before its normal cleanup runs.
+    private int FailInFlightConversations(string reason)
+    {
+        var affected = _conversations.Values
+            .Where(c => !c.IsCompleted && c.IsAdmitted && c.Conversation?.RequiresInference == true)
+            .ToArray();
+
+        foreach (var state in affected)
+        {
+            state.ErrorMessage = reason;
+            state.IsCompleted = true;
+            state.TokenChannel.Writer.TryComplete();
+            _adaptiveTelemetry.RecordFailure(state.ConnectionId);
+            RemoveConversationInternal(state.ConnectionId);
+        }
+
+        return affected.Length;
     }
 
     private void RecordResponseMetrics(ConversationState state)
@@ -894,6 +966,7 @@ public class ChatCoordinator : BackgroundService
 
             state.IsAdmitted = true;
             state.AdmittedAt = DateTimeOffset.UtcNow;
+            state.AdmittedTimestamp = Stopwatch.GetTimestamp();
             _adaptiveTelemetry.RecordAdmitted(state.ConnectionId, state.AdmittedAt, GetEffectiveAdmissionTarget());
             state.PendingPrompt = null;
 
@@ -996,6 +1069,7 @@ public class ChatCoordinator : BackgroundService
             state.IsCompleted = false;
             state.IsAdmitted = true;
             state.AdmittedAt = DateTimeOffset.UtcNow;
+            state.AdmittedTimestamp = Stopwatch.GetTimestamp();
             state.PendingPrompt = null;
             state.ErrorMessage = null;
 
@@ -1095,11 +1169,17 @@ public class ChatCoordinator : BackgroundService
     {
         try
         {
+            if (state.OutputTokenCount <= 0 || !state.FirstTokenAt.HasValue)
+            {
+                _adaptiveTelemetry.RecordFailure(state.ConnectionId);
+                return;
+            }
+
             _adaptiveTelemetry.RecordCompletion(
                 state.ConnectionId,
                 state.FirstTokenAt,
                 state.LastTokenAt,
-                state.GeneratedTokens,
+                state.OutputTokenCount,
                 GetActiveSequenceCount(),
                 GetQueuedCount(),
                 GetEffectiveAdmissionTarget());

@@ -38,6 +38,8 @@ public class ConversationState
     public RequestCost Cost { get; set; } = RequestCost.Empty;
     public DateTimeOffset? EnqueuedAt { get; set; }
     public DateTimeOffset? AdmittedAt { get; set; }
+    /// <summary>Monotonic time when the request left the scheduler queue.</summary>
+    public long? AdmittedTimestamp { get; set; }
     public string? ErrorMessage { get; set; }
 
     // === KV Cache Policy ===

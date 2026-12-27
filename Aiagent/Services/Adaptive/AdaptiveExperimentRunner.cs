@@ -1,4 +1,4 @@
-using Aiagent.Services.Adaptive.models;
+﻿using Aiagent.Services.Adaptive.models;
 using Aiagent.Services.LoadTesting;
 using System.Collections.Concurrent;
 
@@ -48,12 +48,15 @@ public sealed class AdaptiveExperimentRunner
             var run = new ExperimentRun
             {
                 RunId = Guid.NewGuid().ToString("N")[..8],
-                Request = request
+                Request = request,
+                Status = ExperimentStatus.Running
             };
-            run.Cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            // Job پس از پذیرش مستقل از RequestAborted اجرا می‌شود؛ لغو فقط از API کنسل کنترل می‌شود.
+            run.Cts = new CancellationTokenSource();
+            var experimentToken = run.Cts.Token;
             _runs[run.RunId] = run;
 
-            _ = Task.Run(() => ExecuteExperimentAsync(run, baseUrl, run.Cts.Token), CancellationToken.None);
+            _ = Task.Run(() => ExecuteExperimentAsync(run, baseUrl, experimentToken), CancellationToken.None);
             return run;
         }
         finally
@@ -66,8 +69,10 @@ public sealed class AdaptiveExperimentRunner
     {
         var run = GetRun(runId);
         if (run?.Status != ExperimentStatus.Running) return false;
-        try { run.Cts?.Cancel(); return true; }
-        catch { return false; }
+        var cts = run.Cts;
+        if (cts is null) return false;
+        try { cts.Cancel(); return true; }
+        catch (ObjectDisposedException) { return false; }
     }
 
     private async Task ExecuteExperimentAsync(ExperimentRun run, string baseUrl, CancellationToken ct)
@@ -87,7 +92,7 @@ public sealed class AdaptiveExperimentRunner
             _state.SetTargetConcurrency(run.Request.FixedTarget,
                 "experiment: fixed baseline", "experiment", countAsControlChange: false);
             var fixedResult = await RunScenarioAsync(run, "Fixed", baseUrl, ct, enableChunkedPrefill: false);
-            run.Results.Add(fixedResult);
+            lock (run.Results) run.Results.Add(fixedResult);
 
             await Task.Delay(TimeSpan.FromSeconds(15), ct);
 
@@ -98,7 +103,7 @@ public sealed class AdaptiveExperimentRunner
             _state.SetTargetConcurrency(run.Request.FixedTarget,
                 "experiment: Threshold starting target restored", "experiment", countAsControlChange: false);
             var thresholdResult = await RunScenarioAsync(run, "Threshold", baseUrl, ct, enableChunkedPrefill: false);
-            run.Results.Add(thresholdResult);
+            lock (run.Results) run.Results.Add(thresholdResult);
 
             await Task.Delay(TimeSpan.FromSeconds(15), ct);
 
@@ -109,7 +114,7 @@ public sealed class AdaptiveExperimentRunner
             _state.SetTargetConcurrency(run.Request.FixedTarget,
                 "experiment: Adaptive starting target restored", "experiment", countAsControlChange: false);
             var adaptiveResult = await RunScenarioAsync(run, "Adaptive", baseUrl, ct, enableChunkedPrefill: false);
-            run.Results.Add(adaptiveResult);
+            lock (run.Results) run.Results.Add(adaptiveResult);
 
             await Task.Delay(TimeSpan.FromSeconds(15), ct);
 
@@ -119,7 +124,7 @@ public sealed class AdaptiveExperimentRunner
                 "experiment: Adaptive+ChunkedPrefill starting target restored", "experiment", countAsControlChange: false);
             var adaptiveChunkedResult = await RunScenarioAsync(
                 run, "Adaptive+ChunkedPrefill", baseUrl, ct, enableChunkedPrefill: true);
-            run.Results.Add(adaptiveChunkedResult);
+            lock (run.Results) run.Results.Add(adaptiveChunkedResult);
 
             run.Status = ExperimentStatus.Completed;
             run.CompletedAt = DateTimeOffset.UtcNow;
@@ -127,7 +132,7 @@ public sealed class AdaptiveExperimentRunner
         }
         catch (OperationCanceledException)
         {
-            run.Status = ExperimentStatus.Failed;
+            run.Status = ExperimentStatus.Cancelled;
             run.Error = "Experiment cancelled.";
             run.CompletedAt = DateTimeOffset.UtcNow;
         }
@@ -144,6 +149,8 @@ public sealed class AdaptiveExperimentRunner
             _state.TrySetMode(originalMode.ToString(), out _);
             _state.SetTargetConcurrency(originalTarget, "experiment: restored", "experiment");
             run.CurrentScenario = null;
+            run.Cts?.Dispose();
+            run.Cts = null;
         }
     }
 
@@ -170,13 +177,26 @@ public sealed class AdaptiveExperimentRunner
 
         var loadRun = await _loadTest.StartAsync(loadReq, baseUrl, ct);
 
-        while (loadRun.Status == LoadTestStatus.Running)
+        try
         {
-            ct.ThrowIfCancellationRequested();
-            await Task.Delay(500, ct);
+            while (loadRun.Status == LoadTestStatus.Running)
+            {
+                ct.ThrowIfCancellationRequested();
+                await Task.Delay(500, ct);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            _loadTest.Cancel(loadRun.RunId);
+            var cancelDeadline = DateTimeOffset.UtcNow.AddSeconds(12);
+            while (loadRun.Status == LoadTestStatus.Running && DateTimeOffset.UtcNow < cancelDeadline)
+                await Task.Delay(200);
+            throw;
         }
 
-        var rawResults = loadRun.Results.OrderBy(r => r.SentAt).ToList();
+        LoadTestResult[] resultSnapshot;
+        lock (loadRun.Results) resultSnapshot = loadRun.Results.OrderBy(r => r.SentAt).ToArray();
+        var rawResults = resultSnapshot.ToList();
         long finalChanges = _state.GetStatus().TotalControlChanges;
 
         // حذف Warmup (۱۵٪ اول)

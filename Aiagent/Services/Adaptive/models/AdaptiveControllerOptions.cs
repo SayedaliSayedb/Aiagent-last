@@ -15,8 +15,8 @@ public sealed class AdaptiveControllerOptions
     public int MetricsWindowSeconds { get; set; } = 120;
     public int ArrivalRateWindowSeconds { get; set; } = 60;
     public int MinSamplesForDecision { get; set; } = 10;
-    public int MinSamplesForModelUpdate { get; set; } = 20;
-    public int MinModelUpdates { get; set; } = 8;
+    public int MinSamplesForModelUpdate { get; set; } = 4;
+    public int MinModelUpdates { get; set; } = 3;
     public int FeedbackDelaySeconds { get; set; } = 10;
 
     public double TargetP95TtftMs { get; set; } = 3000;

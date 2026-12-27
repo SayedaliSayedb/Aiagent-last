@@ -1,4 +1,4 @@
-﻿using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;
 
 namespace Aiagent.Services.LoadTesting;
 
@@ -8,6 +8,9 @@ public sealed class LoadTestRequest
     public int Concurrency { get; set; } = 4;
     public int RequestsPerUser { get; set; } = 1;
     public int TimeoutSeconds { get; set; } = 120;
+    public int TotalRequestCount { get; set; }
+    public double ArrivalRatePerSecond { get; set; }
+    public int RandomSeed { get; set; }
 
     public bool EnableScheduling { get; set; }
     public bool EnableKvCachePolicy { get; set; }
@@ -29,12 +32,13 @@ public sealed class LoadTestRun
     public DateTimeOffset? CompletedAt { get; set; }
     public LoadTestStatus Status { get; set; } = LoadTestStatus.Running;
     public string? Error { get; set; }
+    internal CancellationTokenSource? Cts { get; set; }
 
     public int CompletedRequests;
     public List<LoadTestResult> Results { get; } = new();
 }
 
-public enum LoadTestStatus { Running, Completed, Failed }
+public enum LoadTestStatus { Running, Completed, Failed, Cancelled }
 
 // معیارهای یک درخواست. TTFT و E2E سمت کلاینت و با ساعت monotonic/زمان‌بندی کلاینت اندازه‌گیری می‌شوند؛
 // تعداد توکن و TPOT از موتور مدل سمت سرور گزارش می‌شوند.
@@ -43,8 +47,13 @@ public sealed class LoadTestResult
     public int UserIndex { get; init; }
     public int RequestIndex { get; init; }
     public required string Prompt { get; init; }
+    public DateTimeOffset? ScheduledAt { get; set; }
     public DateTimeOffset SentAt { get; set; }
     public DateTimeOffset? CompletedAt { get; set; }
+    /// <summary>Delay between the scheduled Poisson arrival and client-side dispatch; not server queue time.</summary>
+    public double GeneratorDelayMs { get; set; }
+    public double ServerQueueWaitMs { get; set; }
+    public double InferenceTtftMs { get; set; }
     public bool WasDispatched { get; set; }
 
     [JsonPropertyName("ttftMs")]

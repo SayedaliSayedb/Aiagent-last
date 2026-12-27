@@ -1,0 +1,236 @@
+@{
+    ViewData["Title"] = "کالیبراسیون و آموزش خودکار کنترل‌گر";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b1424" />
+    <title>کالیبراسیون خودکار | سامانه هوش مصنوعی</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        :root{color-scheme:dark;--bg:#0b1424;--panel:#142238;--panel2:#192b43;--line:rgba(175,198,226,.13);--text:#edf4fc;--muted:#9aadc3;--cyan:#47d0dc;--green:#42d49a;--amber:#ffbd5b;--red:#ff7185;--violet:#b69aff}
+        *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 10% 0%,rgba(71,208,220,.10),transparent 35%),var(--bg);color:var(--text);font-family:Vazirmatn,Tahoma,sans-serif;line-height:1.7}
+        .wrap{width:min(1500px,100%);margin:auto;padding:26px clamp(14px,2.4vw,36px) 48px}.top{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:22px}.brand{display:flex;align-items:center;gap:12px}.brand-icon{width:46px;height:46px;display:grid;place-items:center;border:1px solid rgba(71,208,220,.28);border-radius:15px;color:var(--cyan);background:rgba(71,208,220,.10);font-size:19px}.brand h1{font-size:19px;margin:0;font-weight:800}.brand p{margin:2px 0 0;color:var(--muted);font-size:11px}.nav{color:var(--muted);text-decoration:none;border:1px solid var(--line);padding:8px 13px;border-radius:11px;font-size:12px}.nav:hover{color:var(--cyan);border-color:var(--cyan)}
+        .card{background:linear-gradient(145deg,rgba(25,43,67,.96),rgba(17,31,50,.96));border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:17px;box-shadow:0 12px 35px rgba(0,0,0,.13)}.head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}.head h2,.head h3{margin:0;font-size:14px}.head p{margin:3px 0 0;color:var(--muted);font-size:11px}.tag{border:1px solid var(--line);border-radius:999px;padding:5px 10px;color:var(--muted);font-size:10px;white-space:nowrap}.intro{display:flex;align-items:center;justify-content:space-between;gap:22px}.intro-copy{max-width:900px}.intro-copy h2{font-size:18px;margin:0 0 6px}.intro-copy p{font-size:12px;color:var(--muted);margin:0}.actions{display:flex;gap:9px;flex-wrap:wrap}.btn{border:1px solid var(--line);border-radius:11px;padding:10px 15px;cursor:pointer;font:700 12px Vazirmatn;display:inline-flex;align-items:center;gap:8px;text-decoration:none}.primary{color:#06151d;background:linear-gradient(135deg,#62e0e5,#20aabb);border-color:rgba(71,208,220,.4)}.ghost{color:var(--muted);background:rgba(255,255,255,.035)}.danger{color:#ffc1ca;background:rgba(255,113,133,.10);border-color:rgba(255,113,133,.24)}.btn:disabled{opacity:.55;cursor:not-allowed}
+        .profile-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}.profile-item{padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.025);min-width:0}.profile-item span{display:block;color:var(--muted);font-size:10px}.profile-item strong{display:block;font-size:13px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin-top:3px}.profile-warning{margin-top:12px;padding:10px 12px;border-radius:11px;background:rgba(255,189,91,.08);border:1px solid rgba(255,189,91,.18);color:#e8c98f;font-size:11px}
+        .progress-meta{display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-size:11px;margin-bottom:8px}.track{height:10px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}.track>div{height:100%;width:0;background:linear-gradient(90deg,#20aabb,#42d49a);border-radius:99px;transition:width .3s}.status{margin-top:12px;color:var(--muted);font-size:11px}.status.error{color:var(--red)}.status.ok{color:var(--green)}.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.kpi{padding:14px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.025)}.kpi span{display:block;color:var(--muted);font-size:10px}.kpi strong{display:block;font-size:21px;font-weight:800;margin:3px 0;font-variant-numeric:tabular-nums}.kpi small{display:block;color:var(--muted);font-size:10px}
+        .charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.chart-card{min-width:0;padding:14px;border:1px solid var(--line);border-radius:14px;background:rgba(6,14,26,.24)}.chart-card h4{font-size:12px;margin:0 0 10px}.chart-box{height:260px;position:relative}.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:12px}table{border-collapse:collapse;width:100%;min-width:1150px;font-size:10px}th,td{padding:10px 11px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}th{position:sticky;top:0;background:#1a2c44;color:#bac9d9;font-weight:700}td{color:#c9d6e5}tr:last-child td{border-bottom:0}.num{font-variant-numeric:tabular-nums}.ok-text{color:var(--green)}.bad-text{color:var(--red)}.warn-text{color:var(--amber)}.note{color:var(--muted);font-size:10px;margin:11px 0 0}.exports{display:none;gap:8px;flex-wrap:wrap}.error-box{display:none;white-space:pre-wrap;overflow-wrap:anywhere;color:#ffc1ca;background:rgba(255,113,133,.09);border:1px solid rgba(255,113,133,.2);padding:12px;border-radius:11px;font-size:11px;margin-top:12px}
+        @@media(max-width:1050px){.profile-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        @@media(max-width:680px){.wrap{padding-top:16px}.top,.intro{align-items:flex-start;flex-direction:column}.brand h1{font-size:16px}.profile-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.charts{grid-template-columns:1fr}.chart-box{height:230px}.card{padding:14px}.intro .actions{width:100%}.intro .btn{flex:1;justify-content:center}.kpi strong{font-size:18px}}
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <header class="top">
+        <div class="brand"><div class="brand-icon"><i class="fa-solid fa-microchip"></i></div><div><h1>آزمایشگاه کنترل تطبیقی</h1><p>کالیبراسیون خودکار سخت‌افزار، آموزش RLS و مقایسه سیاست‌های سروینگ</p></div></div>
+        <a class="nav" href="/adaptive"><i class="fa-solid fa-chart-line"></i> پایش Adaptive</a>
+    </header>
+
+    <section class="card intro">
+        <div class="intro-copy"><h2>تنظیم و آموزش خودکار؛ بدون ورود دستی پارامترها</h2><p>سامانه ابتدا مشخصات دستگاه و محدودیت‌های موتور را می‌خواند، ظرفیت را از هم‌زمانی ۱ تا سقف مجاز اندازه می‌گیرد، اهداف تأخیر را از خط پایه استخراج می‌کند و سپس سیاست‌ها را در نرخ‌های ورود پواسونی یکسان مقایسه می‌کند. برای اعتبار نتایج، پیش از شروع چت‌ها و صف را خالی کنید و تا پایان آزمون درخواست عادی نفرستید.</p></div>
+        <div class="actions"><button class="btn primary" id="startBtn"><i class="fa-solid fa-wand-magic-sparkles"></i> شروع کالیبراسیون خودکار</button><button class="btn danger" id="cancelBtn" disabled><i class="fa-solid fa-stop"></i> لغو</button></div>
+    </section>
+
+    <section class="card">
+        <div class="head"><div><h3><i class="fa-solid fa-computer"></i> مشخصات استخراج‌شده از دستگاه</h3><p>این مقادیر از سیستم‌عامل، پیکربندی موتور، فایل مدل و NVIDIA SMI خوانده می‌شوند.</p></div><span class="tag" id="profileTag">پس از شروع کالیبراسیون</span></div>
+        <div class="profile-grid" id="profileGrid"><div class="profile-item"><span>پردازنده منطقی</span><strong>—</strong></div><div class="profile-item"><span>RAM در دسترس</span><strong>—</strong></div><div class="profile-item"><span>GPU / VRAM</span><strong>—</strong></div><div class="profile-item"><span>Context / SeqMax</span><strong>—</strong></div><div class="profile-item"><span>سقف آزمایش</span><strong>—</strong></div></div>
+        <div class="profile-warning">سقف آزمایش هرگز از SeqMax و سقف Scheduler عبور نمی‌کند. اگر گزارش VRAM در دسترس نباشد، کالیبراسیون با سقف محافظه‌کارانه انجام می‌شود.</div>
+    </section>
+
+    <section class="card" id="progressCard">
+        <div class="head"><div><h3><i class="fa-solid fa-list-check"></i> پیشرفت فرآیند</h3><p id="stageText">در انتظار شروع</p></div><span class="tag" id="runTag">بدون اجرا</span></div>
+        <div class="progress-meta"><span id="currentTest">—</span><strong id="progressPercent">۰٪</strong></div>
+        <div class="track"><div id="progressBar"></div></div>
+        <div class="status" id="statusText" role="status" aria-live="polite">با شروع فرآیند، تست‌ها به‌صورت خودکار اجرا می‌شوند.</div>
+        <div class="error-box" id="errorBox"></div>
+    </section>
+
+    <section class="card" id="summaryCard" style="display:none">
+        <div class="head"><div><h3><i class="fa-solid fa-brain"></i> نتیجه کالیبراسیون و آموزش</h3><p>اهداف عملکردی از خط پایه همین دستگاه محاسبه شده‌اند.</p></div><div class="exports" id="exportLinks"><a class="btn ghost" id="jsonLink"><i class="fa-solid fa-file-code"></i> گزارش JSON</a><a class="btn ghost" id="measurementsLink"><i class="fa-solid fa-list"></i> اندازه‌گیری‌ها JSON</a><a class="btn ghost" id="requestsLink"><i class="fa-solid fa-file-lines"></i> درخواست‌ها JSON</a><a class="btn ghost" id="chartsLink"><i class="fa-solid fa-chart-line"></i> داده نمودارها JSON</a><a class="btn ghost" id="xlsxLink"><i class="fa-solid fa-file-excel"></i> گزارش Excel</a></div></div>
+        <div class="kpis">
+            <div class="kpi"><span>هم‌زمانی بهینه</span><strong id="optimalValue">—</strong><small>بیشترین Goodput بین سطوح پایدار</small></div>
+            <div class="kpi"><span>حداکثر هم‌زمانی پایدار</span><strong id="safeValue">—</strong><small>بدون عبور از مرز خطا و حافظه</small></div>
+            <div class="kpi"><span>هدف Server TTFT P95 محلی</span><strong id="ttftTarget">—</strong><small>استخراج‌شده از تست پایه</small></div>
+            <div class="kpi"><span>هدف TPOT P95 محلی</span><strong id="tpotTarget">—</strong><small>استخراج‌شده از تست پایه</small></div>
+        </div>
+        <p class="note" id="targetDerivation"></p>
+        <p class="note" id="modelReadyText"></p>
+        <p class="note" id="policyRecommendation"></p>
+    </section>
+
+    <section class="card" id="chartsCard" style="display:none">
+        <div class="head"><div><h3><i class="fa-solid fa-chart-area"></i> نمودار تمام اندازه‌گیری‌ها</h3><p>کالیبراسیون ظرفیت و مقایسه سیاست‌ها در نرخ‌های ورود یکسان.</p></div><span class="tag">داده‌های واقعی درخواست‌ها</span></div>
+        <div class="charts">
+            <article class="chart-card"><h4>Goodput در برابر هم‌زمانی کالیبراسیون</h4><div class="chart-box"><canvas id="capacityChart"></canvas></div></article>
+            <article class="chart-card"><h4>Goodput در نرخ‌های ورود مختلف</h4><div class="chart-box"><canvas id="goodputChart"></canvas></div></article>
+            <article class="chart-card"><h4>Client TTFT P95 در نرخ‌های ورود مختلف</h4><div class="chart-box"><canvas id="ttftChart"></canvas></div></article>
+            <article class="chart-card"><h4>Server TTFT P95 در نرخ‌های ورود مختلف</h4><div class="chart-box"><canvas id="serverTtftChart"></canvas></div></article>
+            <article class="chart-card"><h4>نرخ رعایت SLO در نرخ‌های ورود مختلف</h4><div class="chart-box"><canvas id="sloChart"></canvas></div></article>
+            <article class="chart-card"><h4>نرخ خطا در نرخ‌های ورود مختلف</h4><div class="chart-box"><canvas id="errorChart"></canvas></div></article>
+            <article class="chart-card"><h4>TPOT P95 در نرخ‌های ورود مختلف</h4><div class="chart-box"><canvas id="tpotChart"></canvas></div></article>
+            <article class="chart-card"><h4>مصرف VRAM در نرخ‌های ورود مختلف</h4><div class="chart-box"><canvas id="gpuMemoryChart"></canvas></div></article>
+            <article class="chart-card"><h4>درصد استفاده از GPU</h4><div class="chart-box"><canvas id="gpuUtilChart"></canvas></div></article>
+            <article class="chart-card"><h4>دمای GPU</h4><div class="chart-box"><canvas id="gpuTempChart"></canvas></div></article>
+            <article class="chart-card"><h4>توان تولید توکن در نرخ‌های ورود مختلف</h4><div class="chart-box"><canvas id="tokensChart"></canvas></div></article>
+            <article class="chart-card"><h4>میانگین زمان انتظار در صف سرور</h4><div class="chart-box"><canvas id="serverQueueChart"></canvas></div></article>
+            <article class="chart-card"><h4>میانگین تأخیر داخلی موتور تا اولین توکن</h4><div class="chart-box"><canvas id="inferenceTtftChart"></canvas></div></article>
+            <article class="chart-card"><h4>تأخیر مولد بار نسبت به زمان‌بندی پواسون</h4><div class="chart-box"><canvas id="generatorDelayChart"></canvas></div></article>
+        </div>
+    </section>
+
+    <section class="card" id="measurementsCard" style="display:none">
+        <div class="head"><div><h3><i class="fa-solid fa-table"></i> همه اندازه‌گیری‌ها</h3><p>نمونه‌های ناموفق حذف نمی‌شوند؛ در نرخ خطا و مخرج SLO لحاظ می‌شوند.</p></div><span class="tag" id="measurementCount">۰ اندازه‌گیری</span></div>
+        <div class="table-wrap"><table><thead><tr><th>مرحله</th><th>سیاست</th><th>Workload</th><th>هم‌زمانی</th><th>نرخ ورود</th><th>P95 طول Prompt</th><th>میانگین صف سرور ms</th><th>Inference TTFT میانگین ms</th><th>تأخیر مولد بار ms</th><th>کار فعال باقی‌مانده</th><th>صف باقی‌مانده</th><th>کل</th><th>موفق</th><th>ناموفق</th><th>Client TTFT P95</th><th>Server TTFT P95</th><th>TPOT P95</th><th>Goodput</th><th>SLO %</th><th>خطا %</th><th>GPU VRAM</th><th>GPU Util</th><th>دمای GPU</th><th>پایداری</th><th>توضیح</th></tr></thead><tbody id="measurementRows"></tbody></table></div>
+        <p class="note">Goodput = تعداد درخواست‌هایی که Server TTFT و TPOT آن‌ها داخل اهداف محلی استخراج‌شده‌اند، تقسیم بر مدت واقعی اجرا. Client TTFT نیز جداگانه گزارش می‌شود. درخواست‌های ناموفق در مخرج نرخ SLO و نرخ خطا قرار می‌گیرند.</p>
+    </section>
+</div>
+<script>
+(() => {
+    'use strict';
+    const $ = id => document.getElementById(id);
+    let runId = null, pollTimer = null, busy = false, charts = {};
+    const palette = { Fixed: '#ffbd5b', Threshold: '#b69aff', Adaptive: '#42d49a', 'Adaptive+ChunkedPrefill': '#47d0dc' };
+    const fmt = (v, d = 1) => v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toLocaleString('fa-IR', { maximumFractionDigits: d, minimumFractionDigits: d });
+    const percent = v => v == null ? '—' : `${fmt(Number(v) * 100, 1)}٪`;
+    const destroyCharts = () => { Object.values(charts).forEach(c => c?.destroy()); charts = {}; };
+    const setBusy = value => { busy = value; $('startBtn').disabled = value; $('cancelBtn').disabled = !value; };
+    const showError = message => { $('errorBox').textContent = message || ''; $('errorBox').style.display = message ? 'block' : 'none'; };
+
+    $('startBtn').addEventListener('click', startRun);
+    $('cancelBtn').addEventListener('click', cancelRun);
+
+    async function startRun() {
+        if (busy) return;
+        showError(''); $('summaryCard').style.display = 'none'; $('chartsCard').style.display = 'none'; $('measurementsCard').style.display = 'none';
+        $('exportLinks').style.display = 'none'; $('measurementRows').innerHTML = ''; destroyCharts(); setBusy(true);
+        $('statusText').textContent = 'در حال خواندن مشخصات دستگاه و آغاز گرم‌کردن موتور...'; $('statusText').className = 'status';
+        try {
+            const response = await fetch('/experiments/auto/start', { method: 'POST', cache: 'no-store' });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+            runId = data.runId; $('runTag').textContent = `شناسه ${runId}`; $('profileTag').textContent = 'در حال شناسایی';
+            poll();
+        } catch (e) { setBusy(false); $('statusText').textContent = 'شروع فرآیند ناموفق بود.'; $('statusText').className = 'status error'; showError(e.message); }
+    }
+
+    async function cancelRun() {
+        if (!runId) return;
+        try { await fetch(`/experiments/auto/cancel/${encodeURIComponent(runId)}`, { method: 'POST' }); }
+        catch (e) { console.error(e); }
+        $('statusText').textContent = 'درخواست لغو ارسال شد؛ پاک‌سازی درخواست جاری انجام می‌شود.';
+    }
+
+    function schedulePoll() { clearTimeout(pollTimer); pollTimer = setTimeout(poll, 1800); }
+    async function poll() {
+        if (!runId) return;
+        try {
+            const response = await fetch(`/experiments/auto/status/${encodeURIComponent(runId)}`, { cache: 'no-store' });
+            if (!response.ok) throw new Error(`خطا در خواندن وضعیت: HTTP ${response.status}`);
+            const run = await response.json();
+            renderRun(run);
+            if (['Completed', 'Failed', 'Cancelled'].includes(run.status) && run.finalizationComplete) {
+                setBusy(false);
+                $('statusText').textContent = run.status === 'Completed' ? 'کالیبراسیون و آزمایش‌ها تکمیل شدند.' : run.status === 'Cancelled' ? 'فرآیند لغو شد.' : 'فرآیند با خطا متوقف شد.';
+                $('statusText').className = `status ${run.status === 'Completed' ? 'ok' : 'error'}`;
+                if (run.error) showError(run.error);
+                return;
+            }
+            if (['Completed', 'Failed', 'Cancelled'].includes(run.status) && !run.finalizationComplete) {
+                $('statusText').textContent = 'اندازه‌گیری‌ها پایان یافته‌اند؛ فایل‌های JSON و Excel در حال نهایی‌سازی هستند...';
+                schedulePoll();
+                return;
+            }
+            schedulePoll();
+        } catch (e) { $('statusText').textContent = 'ارتباط موقتاً قطع شد؛ تلاش مجدد...'; schedulePoll(); }
+    }
+
+    function renderRun(run) {
+        $('stageText').textContent = run.stage || 'در حال اجرا';
+        $('currentTest').textContent = run.currentTest || 'در حال آماده‌سازی';
+        $('progressPercent').textContent = `${fmt(run.progressPercent || 0, 0)}٪`;
+        $('progressBar').style.width = `${Math.max(0, Math.min(100, run.progressPercent || 0))}%`;
+        $('statusText').textContent = run.status === 'Running' ? 'اجرای اندازه‌گیری‌ها ادامه دارد؛ درخواست بعدی تا پایان درخواست قبلی منتظر نمی‌ماند.' : $('statusText').textContent;
+        if (run.machineProfile) renderProfile(run.machineProfile);
+        const measurements = Array.isArray(run.measurements) ? run.measurements : [];
+        if (measurements.length) renderMeasurements(measurements);
+        if (['Completed', 'Failed', 'Cancelled'].includes(run.status) && run.finalizationComplete) {
+            $('summaryCard').style.display = 'block'; $('chartsCard').style.display = measurements.length ? 'block' : 'none';
+            $('optimalValue').textContent = run.optimalConcurrency ?? '—'; $('safeValue').textContent = run.safeMaxConcurrency ?? '—';
+            $('ttftTarget').textContent = run.derivedTargetTtftMs == null ? '—' : `${fmt(run.derivedTargetTtftMs, 1)} ms`;
+            $('tpotTarget').textContent = run.derivedTargetTpotMs == null ? '—' : `${fmt(run.derivedTargetTpotMs, 1)} ms`;
+            $('targetDerivation').textContent = run.targetDerivationDescription || 'اهداف محلی از داده‌های خط پایه استخراج می‌شوند.';
+            $('modelReadyText').textContent = run.rlsModelReady ? 'مدل RLS از اندازه‌گیری‌های معتبر آموزش دیده و برای کنترل محافظه‌کارانه آماده است.' : 'اندازه‌گیری‌ها ذخیره شده‌اند؛ مدل RLS هنوز تنوع و تعداد نمونه کافی ندارد و تا تکمیل داده‌ها در حالت محافظه‌کار می‌ماند.';
+            $('policyRecommendation').textContent = run.recommendationNote || 'هنوز سیاست برتر قابل انتخاب نیست.';
+            $('exportLinks').style.display = 'flex';
+            const exportBase = `/experiments/auto/export/${encodeURIComponent(run.runId)}/`;
+            $('jsonLink').href = exportBase + 'json'; $('measurementsLink').href = exportBase + 'measurements';
+            $('requestsLink').href = exportBase + 'requests'; $('chartsLink').href = exportBase + 'charts'; $('xlsxLink').href = exportBase + 'xlsx';
+            renderCharts(measurements);
+        }
+    }
+
+    function renderProfile(p) {
+        $('profileTag').textContent = p.gpu?.available ? 'GPU telemetry فعال' : 'GPU telemetry در دسترس نیست';
+        const availableRamGiB = p.availableMemoryBytes ? (p.availableMemoryBytes / 1073741824) : 0;
+        const totalRamGiB = p.totalPhysicalMemoryBytes ? (p.totalPhysicalMemoryBytes / 1073741824) : 0;
+        const gpuLabel = p.gpu?.available ? `${fmt(p.gpu.memoryUsedMiB, 0)} / ${fmt(p.gpu.memoryTotalMiB, 0)} MiB · ${percent(p.gpu.memoryUsedRatio)} · ${p.gpu.temperatureCelsius == null ? 'دمای نامشخص' : `${fmt(p.gpu.temperatureCelsius, 0)}°C`}` : 'نامشخص';
+        const items = [
+            ['CPU منطقی', p.logicalProcessors], ['RAM آزاد / کل', `${fmt(availableRamGiB, 1)} / ${totalRamGiB ? fmt(totalRamGiB, 1) : '—'} GiB`],
+            ['GPU / VRAM', p.gpu?.name ? `${p.gpu.name} · ${gpuLabel}` : gpuLabel], ['درایور / توان GPU', `${p.gpu?.driverVersion || 'نامشخص'} · ${p.gpu?.powerDrawWatts == null ? '—' : `${fmt(p.gpu.powerDrawWatts, 0)} W`}`], ['پردازنده', p.processorIdentifier || 'نامشخص'], ['Context / SeqMax', `${p.contextSize} / ${p.engineSequenceLimit}`],
+            ['سقف هم‌زمانی آزمایش', p.hardConcurrencyLimit], ['Batch / UBatch', `${p.batchSize} / ${p.uBatchSize}`],
+            ['GPU Layers', p.gpuLayers], ['حجم مدل', p.modelSizeBytes ? `${fmt(p.modelSizeBytes / 1073741824, 2)} GiB` : 'مسیر مدل یافت نشد'],
+            ['معماری / Runtime', `${p.architecture} · ${p.runtime}`], ['Scheduler limit', p.schedulerConcurrencyLimit]
+        ];
+        $('profileGrid').innerHTML = items.map(([name, value]) => `<div class="profile-item"><span>${escapeHtml(name)}</span><strong>${escapeHtml(String(value ?? '—'))}</strong></div>`).join('');
+    }
+
+    function renderMeasurements(items) {
+        $('measurementsCard').style.display = 'block'; $('measurementCount').textContent = `${fmt(items.length, 0)} اندازه‌گیری`;
+        $('measurementRows').innerHTML = items.map(m => `<tr>
+            <td>${escapeHtml(m.phase || '')}</td><td>${escapeHtml(m.policy || '')}</td><td>${escapeHtml(m.workloadProfile || '—')}</td><td class="num">${fmt(m.concurrency, 0)}</td><td class="num">${m.arrivalRatePerSecond > 0 ? fmt(m.arrivalRatePerSecond, 3) : '—'}</td><td class="num">${fmt(m.p95PromptCharacters, 0)}</td><td class="num">${fmt(m.averageServerQueueWaitMs, 1)}</td><td class="num">${fmt(m.averageInferenceTtftMs, 1)}</td><td class="num">${fmt(m.averageGeneratorDelayMs, 2)}</td><td class="num ${m.residualActiveConversations ? 'bad-text' : ''}">${fmt(m.residualActiveConversations, 0)}</td><td class="num ${m.residualQueuedRequests ? 'bad-text' : ''}">${fmt(m.residualQueuedRequests, 0)}</td>
+            <td class="num">${fmt(m.totalRequests, 0)}</td><td class="num ok-text">${fmt(m.successfulRequests, 0)}</td><td class="num ${m.failedRequests ? 'bad-text' : ''}">${fmt(m.failedRequests, 0)}</td>
+            <td class="num">${fmt(m.ttftP95Ms, 1)}</td><td class="num">${fmt(m.serverTtftP95Ms, 1)}</td><td class="num">${fmt(m.tpotP95Ms, 1)}</td><td class="num">${fmt(m.goodputRps, 3)}</td><td class="num">${percent(m.sloPassRate)}</td><td class="num">${percent(m.errorRate)}</td><td class="num">${percent(m.gpuMemoryUsedRatio)}</td><td class="num">${m.gpuUtilizationPercent == null ? '—' : `${fmt(m.gpuUtilizationPercent, 1)}٪`}</td><td class="num">${m.gpuTemperatureCelsius == null ? '—' : `${fmt(m.gpuTemperatureCelsius, 1)}°C`}</td>
+            <td class="${m.stable ? 'ok-text' : 'warn-text'}">${m.stable ? 'پایدار' : 'ناپایدار'}</td><td>${escapeHtml(m.stabilityReason || '')}</td></tr>`).join('');
+    }
+
+    function renderCharts(items) {
+        if (typeof Chart === 'undefined') return;
+        destroyCharts();
+        const common = { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { labels: { color: '#b7c8da', font: { family: 'Vazirmatn' } } } }, scales: { x: { ticks: { color: '#9aadc3' }, grid: { color: 'rgba(175,198,226,.06)' } }, y: { beginAtZero: true, ticks: { color: '#9aadc3' }, grid: { color: 'rgba(175,198,226,.08)' } } } };
+        const calibration = items.filter(x => x.phase === 'ConcurrencyCalibration').sort((a,b) => a.concurrency - b.concurrency);
+        charts.capacity = new Chart($('capacityChart'), { type: 'line', data: { labels: calibration.map(x => String(x.concurrency)), datasets: [{ label: 'Goodput req/s', data: calibration.map(x => x.goodputRps), borderColor: '#47d0dc', backgroundColor: 'rgba(71,208,220,.12)', fill: true, tension: .25 }] }, options: common });
+        const rateRows = items.filter(x => x.phase === 'PoissonRateSweep').sort((a,b) => a.arrivalRatePerSecond - b.arrivalRatePerSecond);
+        const policies = [...new Set(rateRows.map(x => x.policy))];
+        const metrics = [
+            ['goodput', 'Goodput req/s', 'goodputRps', false],
+            ['ttft', 'Client TTFT P95 ms', 'ttftP95Ms', false],
+            ['serverTtft', 'Server TTFT P95 ms', 'serverTtftP95Ms', false],
+            ['slo', 'SLO pass %', 'sloPassRate', true],
+            ['error', 'Error rate %', 'errorRate', true],
+            ['tpot', 'TPOT P95 ms', 'tpotP95Ms', false],
+            ['gpuMemory', 'GPU memory used %', 'gpuMemoryUsedRatio', true],
+            ['gpuUtil', 'GPU utilization %', 'gpuUtilizationPercent', false],
+            ['gpuTemp', 'GPU temperature °C', 'gpuTemperatureCelsius', false],
+            ['tokens', 'Output tokens/s', 'throughputTokensPerSecond', false],
+            ['serverQueue', 'Server queue wait ms', 'averageServerQueueWaitMs', false],
+            ['inferenceTtft', 'Inference TTFT ms', 'averageInferenceTtftMs', false],
+            ['generatorDelay', 'Generator delay ms', 'averageGeneratorDelayMs', false]
+        ];
+        for (const [id,label,key,isPercent] of metrics) {
+            const datasets = policies.map(policy => ({ label: policy, data: rateRows.filter(x => x.policy === policy).map(x => ({ x: x.arrivalRatePerSecond, y: x[key] == null ? null : (isPercent ? Number(x[key]) * 100 : Number(x[key])) })), borderColor: palette[policy] || '#b7c8da', backgroundColor: palette[policy] || '#b7c8da', tension: .25, spanGaps: true }));
+            charts[id] = new Chart($(id + 'Chart'), { type: 'line', data: { datasets }, options: { ...common, parsing: false, scales: { ...common.scales, x: { ...common.scales.x, type: 'linear', title: { display: true, text: 'نرخ ورود (req/s)', color: '#9aadc3' } }, y: { ...common.scales.y, ...(isPercent ? { max: 100, ticks: { color: '#9aadc3', callback: v => v + '%' } } : {}) } } } });
+        }
+    }
+
+    function escapeHtml(value) { return String(value).replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[ch]); }
+})();
+</script>
+</body>
+</html>

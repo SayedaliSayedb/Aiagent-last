@@ -8,6 +8,7 @@ public sealed class AdaptiveTelemetryStore
 {
     private readonly object _gate = new();
     private readonly Queue<CompletionObservation> _observations = new();
+    private readonly Queue<CompletionObservation> _trainingObservations = new();
     private readonly Queue<DateTimeOffset> _arrivals = new();
     private readonly Dictionary<string, PendingRequest> _pending = new(StringComparer.Ordinal);
     private readonly Queue<ControlAction> _actions = new();
@@ -60,13 +61,13 @@ public sealed class AdaptiveTelemetryStore
         }
     }
 
-    public void RecordArrival(string requestId, int approximatePromptTokens)
+    public void RecordArrival(string requestId, int approximatePromptTokens, int targetConcurrency = 1)
     {
         if (string.IsNullOrWhiteSpace(requestId)) return;
         var now = DateTimeOffset.UtcNow;
         lock (_gate)
         {
-            _pending[requestId] = new PendingRequest(now, Math.Max(0, approximatePromptTokens));
+            _pending[requestId] = new PendingRequest(now, Math.Max(0, approximatePromptTokens), Math.Max(1, targetConcurrency));
             _arrivals.Enqueue(now);
             PruneArrivals(now - TimeSpan.FromMinutes(10));
         }
@@ -93,11 +94,81 @@ public sealed class AdaptiveTelemetryStore
 
     public void RecordFailure(string requestId)
     {
+        var now = DateTimeOffset.UtcNow;
         lock (_gate)
         {
-            _pending.Remove(requestId);
             _failureCount++;
+            PruneArrivals(now - TimeSpan.FromSeconds(_arrivalRateWindowSeconds));
+            if (!_pending.Remove(requestId, out var pending))
+                return;
+
+            var observedLevel = pending.TargetConcurrency > 0 ? pending.TargetConcurrency : 1;
+            var arrivalRate = _arrivals.Count / (double)Math.Max(1, _arrivalRateWindowSeconds);
+            var observation = new CompletionObservation(
+                Sequence: ++_sequence,
+                TimestampUtc: now,
+                StartedAtUtc: pending.StartedAt,
+                AdmittedAtUtc: pending.AdmittedAt,
+                TtftMs: null,
+                InferenceTtftMs: null,
+                QueueWaitMs: pending.AdmittedAt.HasValue
+                    ? Math.Max(0, (pending.AdmittedAt.Value - pending.StartedAt).TotalMilliseconds) : null,
+                TpotMs: null,
+                PromptTokens: pending.PromptTokens,
+                OutputTokens: 0,
+                ActiveSequences: SafeInvoke(_activeCountProvider),
+                QueueDepth: SafeInvoke(_queueCountProvider),
+                TargetConcurrency: observedLevel,
+                ArrivalRatePerSecond: arrivalRate,
+                KvPressureEventsSinceLastCompletion: 0,
+                Failed: true);
+
+            EnqueueObservation(_observations, observation);
+            EnqueueObservation(_trainingObservations, observation);
         }
+    }
+
+    public IReadOnlyList<CompletionObservation> GetTrainingHistory()
+    {
+        lock (_gate) return _trainingObservations.ToArray();
+    }
+
+    /// <summary>
+    /// Clear the live control window before an isolated benchmark run. Long-term raw
+    /// observations used for RLS training are deliberately retained.
+    /// </summary>
+    public void ResetMeasurementWindow()
+    {
+        lock (_gate)
+        {
+            _observations.Clear();
+            _arrivals.Clear();
+            _pending.Clear();
+            _kvPressureEventsByConcurrency.Clear();
+            _failureCount = 0;
+        }
+    }
+
+    public void RestoreTrainingHistory(IEnumerable<CompletionObservation> observations)
+    {
+        if (observations is null) return;
+        lock (_gate)
+        {
+            _trainingObservations.Clear();
+            _observations.Clear();
+            foreach (var observation in observations.OrderBy(x => x.Sequence).TakeLast(_maxObservations))
+            {
+                _trainingObservations.Enqueue(observation);
+                _observations.Enqueue(observation);
+                _sequence = Math.Max(_sequence, observation.Sequence);
+            }
+        }
+    }
+
+    private void EnqueueObservation(Queue<CompletionObservation> queue, CompletionObservation observation)
+    {
+        queue.Enqueue(observation);
+        while (queue.Count > _maxObservations) queue.Dequeue();
     }
 
     public void RecordKvPressureEvent(int targetConcurrency)
@@ -195,9 +266,8 @@ public sealed class AdaptiveTelemetryStore
                 ArrivalRatePerSecond: rate,
                 KvPressureEventsSinceLastCompletion: kvPressureDelta);
 
-            _observations.Enqueue(observation);
-            while (_observations.Count > _maxObservations)
-                _observations.Dequeue();
+            EnqueueObservation(_observations, observation);
+            EnqueueObservation(_trainingObservations, observation);
         }
     }
     public AdaptiveWindowSnapshot GetSnapshot(
@@ -216,6 +286,7 @@ public sealed class AdaptiveTelemetryStore
 
         CompletionObservation[] all;
         CompletionObservation[] currentTraining;
+        CompletionObservation[] trainingHistory;
         CompletionObservation[][] newTrainingBatches;
         double arrivalRate;
         long failures;
@@ -228,16 +299,19 @@ public sealed class AdaptiveTelemetryStore
             PruneArrivals(arrivalCutoff);
             all = _observations.Where(o => o.TimestampUtc >= metricsCutoff).ToArray();
             currentTraining = all.Where(o => o.TargetConcurrency == currentTargetConcurrency).ToArray();
+            trainingHistory = _trainingObservations.ToArray();
             var batchSize = Math.Max(2, minimumSamplesPerTrainingBatch);
-            newTrainingBatches = all
+            newTrainingBatches = trainingHistory
                 .GroupBy(o => o.TargetConcurrency)
                 .SelectMany(group =>
                 {
                     var lastProcessed = processedSequencesByConcurrency is not null &&
                                         processedSequencesByConcurrency.TryGetValue(group.Key, out var value)
                         ? value : 0;
+                    // Keep failures in the batch denominator. Successful observations supply
+                    // latency targets; failed observations still reduce goodput and SLO rate.
                     var fresh = group
-                        .Where(o => o.Sequence > lastProcessed && o.TtftMs.HasValue && o.TpotMs.HasValue)
+                        .Where(o => o.Sequence > lastProcessed)
                         .OrderBy(o => o.Sequence)
                         .ToArray();
                     return fresh.Chunk(batchSize)
@@ -260,8 +334,32 @@ public sealed class AdaptiveTelemetryStore
 
         foreach (var batch in newTrainingBatches)
         {
-            var paired = batch.Where(o => o.TtftMs.HasValue && o.TpotMs.HasValue).ToArray();
-            if (paired.Length == 0) continue;
+            var paired = batch.Where(o => !o.Failed && o.TtftMs.HasValue && o.TpotMs.HasValue).ToArray();
+            if (paired.Length < 2)
+            {
+                // Emit a consumption marker so a failure-only chunk cannot permanently
+                // block later valid chunks for this concurrency level.
+                trainingGroups.Add(new ConcurrencyTrainingSnapshot
+                {
+                    TargetConcurrency = batch[0].TargetConcurrency,
+                    SampleCount = batch.Length,
+                    SuccessfulSampleCount = paired.Length,
+                    FailedSampleCount = batch.Length - paired.Length,
+                    LatestSequence = batch.Max(o => o.Sequence),
+                    P95TtftMs = 0,
+                    P95TpotMs = 0,
+                    AverageArrivalRatePerSecond = Average(batch.Select(o => o.ArrivalRatePerSecond)),
+                    AverageQueueDepth = Average(batch.Select(o => (double)o.QueueDepth)),
+                    AveragePromptTokens = Average(batch.Select(o => (double)o.PromptTokens)),
+                    AverageOutputTokens = 0,
+                    AverageActiveSequences = Average(batch.Select(o => (double)o.ActiveSequences)),
+                    SloPassedRequests = 0,
+                    SloPassRate = 0,
+                    GoodputRps = 0,
+                    KvPressureEventsPer100Completions = 0
+                });
+                continue;
+            }
 
             var passCount = paired.Count(o =>
                 o.TtftMs!.Value <= targetP95TtftMs && o.TpotMs!.Value <= targetP95TpotMs);
@@ -273,31 +371,34 @@ public sealed class AdaptiveTelemetryStore
             if (!p95TtftMs.HasValue || !p95TpotMs.HasValue)
                 continue;
 
-            var observedSpan = (paired.Max(o => o.TimestampUtc) - paired.Min(o => o.StartedAtUtc)).TotalSeconds;
+            var observedSpan = (batch.Max(o => o.TimestampUtc) - batch.Min(o => o.StartedAtUtc)).TotalSeconds;
             var durationSeconds = Math.Max(0.25, observedSpan);
             trainingGroups.Add(new ConcurrencyTrainingSnapshot
             {
                 TargetConcurrency = batch[0].TargetConcurrency,
-                SampleCount = paired.Length,
+                SampleCount = batch.Length,
+                SuccessfulSampleCount = paired.Length,
+                FailedSampleCount = batch.Length - paired.Length,
                 LatestSequence = batch.Max(o => o.Sequence),
                 P95TtftMs = p95TtftMs.Value,
                 P95TpotMs = p95TpotMs.Value,
-                AverageArrivalRatePerSecond = Average(paired.Select(o => o.ArrivalRatePerSecond)),
-                AverageQueueDepth = Average(paired.Select(o => (double)o.QueueDepth)),
-                AveragePromptTokens = Average(paired.Select(o => (double)o.PromptTokens)),
-                AverageOutputTokens = Average(paired.Select(o => (double)o.OutputTokens)),
-                AverageActiveSequences = Average(paired.Select(o => (double)o.ActiveSequences)),
+                AverageArrivalRatePerSecond = Average(batch.Select(o => o.ArrivalRatePerSecond)),
+                AverageQueueDepth = Average(batch.Select(o => (double)o.QueueDepth)),
+                AveragePromptTokens = Average(batch.Select(o => (double)o.PromptTokens)),
+                AverageOutputTokens = Average(batch.Where(o => !o.Failed).Select(o => (double)o.OutputTokens)),
+                AverageActiveSequences = Average(batch.Select(o => (double)o.ActiveSequences)),
                 SloPassedRequests = passCount,
-                SloPassRate = paired.Length > 0 ? passCount / (double)paired.Length : 0,
+                SloPassRate = batch.Length > 0 ? passCount / (double)batch.Length : 0,
                 GoodputRps = passCount / durationSeconds,
-                KvPressureEventsPer100Completions = paired.Sum(o => (long)o.KvPressureEventsSinceLastCompletion) *
-                    100.0 / paired.Length
+                KvPressureEventsPer100Completions = paired.Length > 0
+                    ? paired.Sum(o => (long)o.KvPressureEventsSinceLastCompletion) * 100.0 / paired.Length : 0
             });
         }
 
         var ttftCount = all.Count(o => o.TtftMs.HasValue);
         var tpotCount = all.Count(o => o.TpotMs.HasValue);
         var trainingValid = currentTraining.Where(o => o.TtftMs.HasValue && o.TpotMs.HasValue).ToArray();
+        var failureRate = all.Length == 0 ? 0 : all.Count(o => o.Failed) / (double)all.Length;
 
         return new AdaptiveWindowSnapshot
         {
@@ -318,7 +419,9 @@ public sealed class AdaptiveTelemetryStore
             ActiveSequences = active,
             QueueDepth = queued,
             EngineMaxSequences = maxSequences,
-            TrainingSampleCount = trainingValid.Length,
+            // Failed attempts are real observations for admission control, even though
+            // they cannot be used to fit latency estimators.
+            TrainingSampleCount = currentTraining.Length,
             TrainingLatestSequence = currentTraining.Length == 0 ? 0 : currentTraining.Max(o => o.Sequence),
             TrainingP95TtftMs = Percentile(trainingValid.Select(o => o.TtftMs!.Value), 0.95),
             TrainingP95TpotMs = Percentile(trainingValid.Select(o => o.TpotMs!.Value), 0.95),
@@ -330,7 +433,8 @@ public sealed class AdaptiveTelemetryStore
             TrainingConcurrency = currentTargetConcurrency,
             TrainingByConcurrency = trainingGroups,
             SloGoodputRps = sloPassed / (double)metricsWindow,
-            SloPassRate = validPairs.Length > 0 ? sloPassed / (double)validPairs.Length : 0,
+            SloPassRate = all.Length > 0 ? sloPassed / (double)all.Length : 0,
+            FailureRate = failureRate,
             KvPressureEventsPer100Completions = validPairs.Length > 0
                 ? validPairs.Sum(o => (long)o.KvPressureEventsSinceLastCompletion) * 100.0 / validPairs.Length : 0,
             SloPassedRequests = sloPassed,
@@ -369,10 +473,11 @@ public sealed class AdaptiveTelemetryStore
 
     private sealed class PendingRequest
     {
-        public PendingRequest(DateTimeOffset startedAt, int promptTokens)
+        public PendingRequest(DateTimeOffset startedAt, int promptTokens, int targetConcurrency)
         {
             StartedAt = startedAt;
             PromptTokens = promptTokens;
+            TargetConcurrency = targetConcurrency;
         }
         public DateTimeOffset StartedAt { get; }
         public int PromptTokens { get; }
@@ -385,6 +490,8 @@ public sealed record ConcurrencyTrainingSnapshot
 {
     public int TargetConcurrency { get; init; }
     public int SampleCount { get; init; }
+    public int SuccessfulSampleCount { get; init; }
+    public int FailedSampleCount { get; init; }
     public long LatestSequence { get; init; }
     public double P95TtftMs { get; init; }
     public double P95TpotMs { get; init; }
@@ -414,7 +521,8 @@ public sealed record CompletionObservation(
     int QueueDepth,
     int TargetConcurrency,
     double ArrivalRatePerSecond,
-    int KvPressureEventsSinceLastCompletion);
+    int KvPressureEventsSinceLastCompletion,
+    bool Failed = false);
 
 public sealed record AdaptiveWindowSnapshot
 {
@@ -448,6 +556,7 @@ public sealed record AdaptiveWindowSnapshot
     public IReadOnlyList<ConcurrencyTrainingSnapshot> TrainingByConcurrency { get; init; } = Array.Empty<ConcurrencyTrainingSnapshot>();
     public double SloGoodputRps { get; init; }
     public double SloPassRate { get; init; }
+    public double FailureRate { get; init; }
     public double KvPressureEventsPer100Completions { get; init; }
     public int SloPassedRequests { get; init; }
     public long FailureCountSinceProcessStart { get; init; }

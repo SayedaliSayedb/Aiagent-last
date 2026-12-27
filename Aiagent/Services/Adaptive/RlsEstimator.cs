@@ -5,6 +5,7 @@ public sealed class RlsEstimator
     private readonly object _gate = new();
     private readonly int _dimensions;
     private readonly double _forgettingFactor;
+    private readonly double _initialCovariance;
     private readonly double[,] _covariance;
     private readonly double[] _theta;
     private long _updateCount;
@@ -28,10 +29,35 @@ public sealed class RlsEstimator
 
         _dimensions = dimensions;
         _forgettingFactor = forgettingFactor;
+        _initialCovariance = initialCovariance;
         _theta = new double[dimensions];
         _covariance = new double[dimensions, dimensions];
         for (var i = 0; i < dimensions; i++)
             _covariance[i, i] = initialCovariance;
+    }
+
+    /// <summary>Reset the estimator before replaying raw observations against newly derived local SLO targets.</summary>
+    public void Reset()
+    {
+        lock (_gate)
+        {
+            Array.Clear(_theta, 0, _theta.Length);
+            for (var i = 0; i < _dimensions; i++)
+            {
+                for (var j = 0; j < _dimensions; j++)
+                    _covariance[i, j] = i == j ? _initialCovariance : 0.0;
+            }
+            _updateCount = 0;
+            _residualEwma = 0;
+            _residualVarianceEwma = 0;
+            _hasResidual = false;
+            _hasResidualVariance = false;
+            _minConcurrency = int.MaxValue;
+            _maxConcurrency = int.MinValue;
+            _sumAbsoluteError = 0;
+            _sumSquaredError = 0;
+            _errorCount = 0;
+        }
     }
 
     public long UpdateCount { get { lock (_gate) return _updateCount; } }

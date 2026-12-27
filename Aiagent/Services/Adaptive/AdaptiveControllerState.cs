@@ -236,6 +236,7 @@ public sealed class AdaptiveControllerState
                 GoodputModelMae = diagnostics.GoodputModelMae,
                 SloGoodputRps = diagnostics.SloGoodputRps,
                 SloPassRate = diagnostics.SloPassRate,
+                FailureRate = diagnostics.FailureRate,
                 PredictedGoodputRps = diagnostics.PredictedGoodputRps,
                 PredictedTtftUpperBoundMs = diagnostics.PredictedTtftUpperBoundMs,
                 PredictedTpotUpperBoundMs = diagnostics.PredictedTpotUpperBoundMs,
@@ -311,6 +312,7 @@ public sealed record AdaptiveControllerDiagnostics
     public double? GoodputModelMae { get; init; }
     public double SloGoodputRps { get; init; }
     public double SloPassRate { get; init; }
+    public double FailureRate { get; init; }
     public double? PredictedGoodputRps { get; init; }
     public double? PredictedTtftUpperBoundMs { get; init; }
     public double? PredictedTpotUpperBoundMs { get; init; }
@@ -357,6 +359,7 @@ public sealed record AdaptiveControllerStatus
     public double? GoodputModelMae { get; init; }
     public double SloGoodputRps { get; init; }
     public double SloPassRate { get; init; }
+    public double FailureRate { get; init; }
     public double? PredictedGoodputRps { get; init; }
     public double? PredictedTtftUpperBoundMs { get; init; }
     public double? PredictedTpotUpperBoundMs { get; init; }
